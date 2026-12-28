@@ -97,6 +97,21 @@ class ShopTests(unittest.TestCase):
         self.assertIn("<td>1</td>", page)
         self.assertIn("<td>3</td>", page)
 
+    def test_category_selection_and_custom_color(self):
+        self.login()
+        form = self.client.get("/admin/products/new").get_data(as_text=True)
+        self.assertIn("Для дома", form)
+        self.assertIn("Добавить новую категорию", form)
+        self.client.post("/admin/products/new", data={
+            "name": "Ваза", "category": "__new__", "new_category": "Декор",
+            "price": "1500", "art": "mug", "color": "Тёмно-синий", "active": "active"
+        })
+        product = db.session.scalar(db.select(Product).where(Product.name == "Ваза"))
+        self.assertEqual(product.category, "Декор")
+        self.assertEqual(product.color, "Тёмно-синий")
+        self.assertIn("Тёмно-синий", self.client.get("/").get_data(as_text=True))
+        self.assertIn("Декор", self.client.get("/admin/products/new").get_data(as_text=True))
+
     def test_invalid_admin_input(self):
         self.login()
         self.client.post("/admin/products/new", data={"name": "X", "category": "Y", "price": "-1",

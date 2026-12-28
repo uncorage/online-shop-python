@@ -69,7 +69,7 @@ class Order(db.Model):
     status = db.Column(db.String(20), nullable=False, default="pending", server_default="pending")
 
 ARTS = ("mug", "lamp", "book", "bag")
-COLORS = ("peach", "cream", "sage", "lavender")
+COLOR_LABELS = {"peach": "Персиковый", "cream": "Кремовый", "sage": "Шалфейный", "lavender": "Лавандовый"}
 STATUSES = {"pending": "В ожидании", "rejected": "Отклонён", "shipped": "Отправлен"}
 
 def cart_items():
@@ -93,7 +93,7 @@ def index():
     products = [p for p in all_products if not category or p.category == category]
     slides = db.session.scalars(db.select(Slide).where(Slide.active.is_(True)).order_by(Slide.position, Slide.id)).all()
     return render_template("index.html", products=products, categories=list(dict.fromkeys(p.category for p in all_products)),
-                           selected=category, slides=slides)
+                           selected=category, slides=slides, color_labels=COLOR_LABELS)
 
 @app.post("/cart/add/<int:product_id>")
 def add(product_id):
@@ -244,14 +244,18 @@ def uploaded_file(filename):
 @app.route("/admin/products/<int:item_id>/edit", methods=["GET", "POST"])
 @admin_required
 def product_edit(item_id=None):
-    product = db.get_or_404(Product, item_id) if item_id else Product(art="mug", color="peach", image="", active=True)
+    product = db.get_or_404(Product, item_id) if item_id else Product(art="mug", color="", image="", active=True)
+    categories = db.session.scalars(db.select(Product.category).distinct().order_by(Product.category)).all()
     if request.method == "POST":
         try:
             name = request.form.get("name", "").strip()[:160]
-            category = request.form.get("category", "").strip()[:100]
+            category = request.form.get("category", "").strip()
+            if category == "__new__":
+                category = request.form.get("new_category", "").strip()
+            color = request.form.get("color", "").strip()
             price = int(request.form.get("price", ""))
-            art, color = request.form.get("art"), request.form.get("color")
-            if not name or not category or not 0 <= price <= 2_000_000_000 or art not in ARTS or color not in COLORS:
+            art = request.form.get("art")
+            if not name or not category or len(category) > 100 or not color or len(color) > 20 or not 0 <= price <= 2_000_000_000 or art not in ARTS:
                 raise ValueError("Проверьте поля товара")
             image = save_image(product.image or "")
             product.name, product.category, product.price = name, category, price
@@ -262,7 +266,8 @@ def product_edit(item_id=None):
             return redirect(url_for("admin_products"))
         except ValueError as error:
             flash(str(error) if str(error) == "Выберите JPG, PNG, WebP или GIF" else "Проверьте поля товара")
-    return render_template("product_edit.html", product=product, arts=ARTS, colors=COLORS)
+    return render_template("product_edit.html", product=product, arts=ARTS, categories=categories,
+                           color_labels=COLOR_LABELS)
 
 @app.route("/admin/slides/new", methods=["GET", "POST"])
 @app.route("/admin/slides/<int:item_id>/edit", methods=["GET", "POST"])
