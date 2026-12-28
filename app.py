@@ -184,11 +184,31 @@ def admin_slides():
     slides = db.session.scalars(db.select(Slide).order_by(Slide.position, Slide.id)).all()
     return render_template("admin_slides.html", slides=slides)
 
+def order_lines(raw_items):
+    """Read the product snapshots saved when an order was placed."""
+    try:
+        items = json.loads(raw_items)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(items, list):
+        return []
+    lines = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        product = item.get("product")
+        if not isinstance(product, dict):
+            continue
+        lines.append({"id": product.get("id"), "name": product.get("name", ""),
+                      "quantity": item.get("quantity", 0)})
+    return lines
+
 @app.get("/admin/orders", strict_slashes=False)
 @admin_required
 def admin_orders():
     orders = db.session.scalars(db.select(Order).order_by(Order.id.desc()).limit(100)).all()
-    return render_template("admin_orders.html", orders=orders, statuses=STATUSES)
+    return render_template("admin_orders.html", orders=orders, statuses=STATUSES,
+                           lines_by_order={order.id: order_lines(order.items) for order in orders})
 
 @app.post("/admin/orders/<int:item_id>/status")
 @admin_required

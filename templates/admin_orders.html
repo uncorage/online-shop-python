@@ -1,13 +1,25 @@
 {% extends "admin_section.html" %}
 {% block section_content %}
 <h2>Последние заказы</h2>
-{% for o in orders %}<div class="row admin-row">
-<div><strong>№{{ o.id }} · {{ o.name }} · {{ o.phone }}</strong><small>{{ o.created_at }}</small></div>
+{% for o in orders %}<div class="row admin-row order-row" data-order-dialog="order-{{ o.id }}">
+<div><button type="button" class="order-open" aria-haspopup="dialog" aria-controls="order-{{ o.id }}">№{{ o.id }} · {{ o.name }} · {{ o.phone }}</button><small>{{ o.created_at }}</small></div>
 <div class="actions"><strong>{{ o.total|rub }}</strong>
 <form class="order-status" method="post" action="{{ url_for('order_status', item_id=o.id) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Статус <select name="status">{% for key, label in statuses.items() %}
 <option value="{{ key }}" {% if key == o.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 <button>Сохранить</button></form></div></div>
+<dialog id="order-{{ o.id }}" class="order-dialog" aria-labelledby="order-title-{{ o.id }}">
+<div class="dialog-heading"><h2 id="order-title-{{ o.id }}">Заказ №{{ o.id }}</h2>
+<form method="dialog"><button class="secondary" aria-label="Закрыть">✕</button></form></div>
+<p>{{ o.name }} · {{ o.phone }}</p>
+{% if lines_by_order[o.id] %}
+<table class="order-table"><thead><tr><th>ID товара</th><th>Товар</th><th>Количество</th></tr></thead>
+<tbody>{% for line in lines_by_order[o.id] %}<tr><td>{{ line.id if line.id is not none else '—' }}</td>
+<td>{{ line.name }}</td><td>{{ line.quantity }}</td></tr>{% endfor %}</tbody></table>
+{% else %}<p>Список товаров отсутствует.</p>{% endif %}
+<div class="total">Итого <strong>{{ o.total|rub }}</strong></div>
+</dialog>
 {% else %}<p>Заказов пока нет.</p>{% endfor %}
+<script src="{{ url_for('static', filename='orders.js') }}" defer></script>
 {% endblock %}

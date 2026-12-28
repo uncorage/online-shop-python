@@ -85,6 +85,18 @@ class ShopTests(unittest.TestCase):
         self.assertEqual(order.status, "shipped")
         self.assertIn("Отправлен", self.client.get("/admin/orders").get_data(as_text=True))
 
+    def test_order_dialog_shows_saved_products(self):
+        self.client.post("/cart/add/1")
+        self.client.post("/cart", data={"1": "3"})
+        self.client.post("/checkout", data={"name": "Иван", "phone": "12345"})
+        self.login()
+        page = self.client.get("/admin/orders").get_data(as_text=True)
+        self.assertIn('<dialog id="order-', page)
+        self.assertIn("ID товара", page)
+        self.assertIn("Керамическая кружка", page)
+        self.assertIn("<td>1</td>", page)
+        self.assertIn("<td>3</td>", page)
+
     def test_invalid_admin_input(self):
         self.login()
         self.client.post("/admin/products/new", data={"name": "X", "category": "Y", "price": "-1",
