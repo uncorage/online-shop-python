@@ -12,6 +12,7 @@ from flask import Flask, flash, redirect, render_template, request, send_from_di
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import URL
+from localization import UI
 
 app = Flask(__name__)
 database_url = os.environ.get("DATABASE_URL") or URL.create(
@@ -44,11 +45,19 @@ class Product(db.Model):
     color = db.Column(db.String(20), nullable=False, default="peach")
     image = db.Column(db.String(300), default="")
     description = db.Column(db.Text, nullable=False, default="", server_default="")
+    translations = db.Column(db.JSON, nullable=False, default=dict, server_default="{}")
     photos = db.relationship("ProductPhoto", backref="product", cascade="all, delete-orphan", order_by="ProductPhoto.id")
     active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
 
     def as_dict(self):
-        return {key: getattr(self, key) for key in ("id", "name", "category", "price", "art", "color", "image")}
+        return {key: getattr(self, key) for key in ("id", "name", "category", "price", "art", "color", "image", "translations")}
+
+class CatalogLabel(db.Model):
+    kind = db.Column(db.String(20), primary_key=True)
+    key = db.Column(db.String(100), primary_key=True)
+    ru = db.Column(db.String(100), nullable=False)
+    en = db.Column(db.String(100), default="")
+    tk = db.Column(db.String(100), default="")
 
 class ProductPhoto(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -58,6 +67,7 @@ class ProductPhoto(db.Model):
 class Slide(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(160), nullable=False)
+    translations = db.Column(db.JSON, nullable=False, default=dict, server_default="{}")
     text = db.Column(db.String(500), default="")
     image = db.Column(db.String(300), default="")
     link = db.Column(db.String(500), default="")
@@ -77,6 +87,106 @@ class Order(db.Model):
 ARTS = ("mug", "lamp", "book", "bag")
 COLOR_LABELS = {"peach": "Персиковый", "cream": "Кремовый", "sage": "Шалфейный", "lavender": "Лавандовый"}
 STATUSES = {"pending": "В ожидании", "rejected": "Отклонён", "shipped": "Отправлен"}
+
+LANGUAGES = ("ru", "en", "tk")
+
+def language():
+    return session.get("language", "ru") if session.get("language", "ru") in LANGUAGES else "ru"
+
+def translate(key):
+    return UI.get(language(), {}).get(key, UI["ru"].get(key, key))
+
+def localized(obj, field):
+    base = obj.get(field, "") if isinstance(obj, dict) else getattr(obj, field, "")
+    translations = obj.get("translations", {}) if isinstance(obj, dict) else getattr(obj, "translations", {})
+    if language() != "ru" and isinstance(translations, dict):
+        values = translations.get(language(), {})
+        if isinstance(values, dict):
+            return values.get(field) or base or ""
+    return base or ""
+
+def label_text(kind, key):
+    label = db.session.get(CatalogLabel, (kind, key)) if key else None
+    if label:
+        return getattr(label, language(), "") or label.ru or key
+    return COLOR_LABELS.get(key, key) if kind == "color" else key
+
+def ensure_label(kind, key, ru=None, en="", tk=""):
+    label = db.session.get(CatalogLabel, (kind, key))
+    if not label:
+        label = CatalogLabel(kind=kind, key=key, ru=ru or key, en=en, tk=tk)
+        db.session.add(label)
+    return label
+
+def sync_labels():
+    for category, color in db.session.execute(db.select(Product.category, Product.color).distinct()):
+        if category:
+            ensure_label("category", category)
+        if color:
+            ensure_label("color", color, COLOR_LABELS.get(color, color))
+    category_defaults = {
+        "Для дома": ("For home", "Öý üçin"),
+        "Освещение": ("Lighting", "Yşyklandyryş"),
+        "Канцелярия": ("Stationery", "Ýazuw harytlary"),
+        "Аксессуары": ("Accessories", "Aksesuarlar"),
+    }
+    for key, (en, tk) in category_defaults.items():
+        label = db.session.get(CatalogLabel, ("category", key))
+        if label:
+            if not label.en:
+                label.en = en
+            if not label.tk:
+                label.tk = tk
+    defaults = {
+        "peach": ("Peach", "Şetdaly reňkli"),
+        "cream": ("Cream", "Krem reňkli"),
+        "sage": ("Sage", "Şalfeý reňkli"),
+        "lavender": ("Lavender", "Lawanda reňkli"),
+    }
+    for key, (en, tk) in defaults.items():
+        label = db.session.get(CatalogLabel, ("color", key))
+        if label:
+            if not label.en:
+                label.en = en
+            if not label.tk:
+                label.tk = tk
+
+def translate_examples():
+    names = {
+        "Керамическая кружка": ("Ceramic mug", "Keramiki käse"),
+        "Настольная лампа": ("Desk lamp", "Stol çyrasy"),
+        "Блокнот в точку": ("Dotted notebook", "Nokatly depder"),
+        "Текстильная сумка": ("Textile bag", "Mata torba"),
+    }
+    for product in db.session.scalars(db.select(Product)).all():
+        if product.name in names and not product.translations:
+            en, tk = names[product.name]
+            product.translations = {"en": {"name": en}, "tk": {"name": tk}}
+    for slide in db.session.scalars(db.select(Slide)).all():
+        if (slide.title == "Вещи с характером"
+                and slide.text == "Простые предметы для дома, работы и прогулок."
+                and not slide.translations):
+            slide.translations = {
+                "en": {"title": "Objects with character", "text": "Simple items for home, work and walks."},
+                "tk": {"title": "Aýratyn häsiýetli zatlar", "text": "Öý, iş we gezelenç üçin ýönekeý zatlar."},
+            }
+
+def form_translations(fields):
+    return {lang: {field: request.form.get(f"{field}_{lang}", "").strip()[:5000 if field == "description" else 500 if field == "text" else 160]
+                   for field in fields} for lang in ("en", "tk")}
+
+@app.context_processor
+def localization_context():
+    return {"lang": language(), "t": translate, "localized": localized, "label_text": label_text}
+
+@app.post("/language/<lang>")
+def set_language(lang):
+    if lang in LANGUAGES:
+        session["language"] = lang
+    target = request.form.get("next", "/")
+    if not target.startswith("/") or target.startswith("//") or chr(92) in target:
+        target = "/"
+    return redirect(target)
 
 def cart_items():
     quantities = session.get("cart", {})
@@ -111,7 +221,7 @@ def add(product_id):
     key = str(product_id)
     cart[key] = min(int(cart.get(key, 0)) + 1, 99)
     session["cart"] = cart
-    flash("Добавлено в корзину")
+    flash(translate("added"))
     return redirect(url_for("index"))
 
 @app.route("/cart", methods=["GET", "POST"])
@@ -141,7 +251,7 @@ def checkout():
         name = request.form.get("name", "").strip()[:120]
         phone = request.form.get("phone", "").strip()[:40]
         if not name or not phone:
-            flash("Укажите имя и телефон")
+            flash(translate("contact_required"))
         else:
             order = Order(name=name, phone=phone, items=json.dumps(items, ensure_ascii=False), total=total)
             db.session.add(order)
@@ -270,7 +380,8 @@ def uploaded_file(filename):
 @admin_required
 def product_edit(item_id=None):
     product = db.get_or_404(Product, item_id) if item_id else Product(art="mug", color="", image="", active=True)
-    categories = db.session.scalars(db.select(Product.category).distinct().order_by(Product.category)).all()
+    categories = db.session.scalars(db.select(CatalogLabel.key).where(CatalogLabel.kind == "category").order_by(CatalogLabel.key)).all()
+    colors = db.session.scalars(db.select(CatalogLabel).where(CatalogLabel.kind == "color").order_by(CatalogLabel.ru)).all()
     if request.method == "POST":
         try:
             name = request.form.get("name", "").strip()[:160]
@@ -305,6 +416,14 @@ def product_edit(item_id=None):
             product.image, product.description = image, description
             product.name, product.category, product.price = name, category, price
             product.art, product.color = art, color
+            product.translations = form_translations(("name", "description"))
+            ensure_label("category", category, en=request.form.get("new_category_en", "").strip()[:100],
+                         tk=request.form.get("new_category_tk", "").strip()[:100])
+            color_label = ensure_label("color", color, COLOR_LABELS.get(color, color))
+            for lang in ("en", "tk"):
+                value = request.form.get(f"color_{lang}", "").strip()[:100]
+                if value:
+                    setattr(color_label, lang, value)
             product.active = request.form.get("active") == "active"
             db.session.add(product)
             db.session.commit()
@@ -312,7 +431,7 @@ def product_edit(item_id=None):
         except ValueError as error:
             flash(str(error) if str(error) == "Выберите JPG, PNG, WebP или GIF" else "Проверьте поля товара")
     return render_template("product_edit.html", product=product, arts=ARTS, categories=categories,
-                           color_labels=COLOR_LABELS)
+                           colors=colors, label_lookup=lambda kind, key: db.session.get(CatalogLabel, (kind, key)))
 
 @app.route("/admin/slides/new", methods=["GET", "POST"])
 @app.route("/admin/slides/<int:item_id>/edit", methods=["GET", "POST"])
@@ -323,7 +442,9 @@ def slide_edit(item_id=None):
         try:
             title = request.form.get("title", "").strip()
             text = request.form.get("text", "").strip()
-            if len(title.split()) > 8 or len(text.split()) > 20:
+            translations = form_translations(("title", "text"))
+            texts = [{"title": title, "text": text}, *translations.values()]
+            if any(len(v["title"].split()) > 8 or len(v["text"].split()) > 20 for v in texts):
                 flash("Заголовок должен содержать до 8 слов, текст — до 20")
                 return render_template("slide_edit.html", slide=slide)
             if len(title) > 160 or len(text) > 500:
@@ -338,6 +459,7 @@ def slide_edit(item_id=None):
                 raise ValueError()
             image = save_image(slide.image or "")
             slide.title, slide.text = title, text
+            slide.translations = translations
             slide.position, slide.link = position, link
             slide.active, slide.image = request.form.get("active") == "active", image
             db.session.add(slide)
@@ -346,6 +468,26 @@ def slide_edit(item_id=None):
         except ValueError:
             flash("Проверьте заголовок, ссылку, порядок и формат изображения")
     return render_template("slide_edit.html", slide=slide)
+
+@app.route("/admin/labels", methods=["GET", "POST"])
+@admin_required
+def admin_labels():
+    if request.method == "POST":
+        kind = request.form.get("kind")
+        key = request.form.get("key", "").strip()
+        ru = request.form.get("ru", "").strip()
+        key = key or ru
+        if kind not in ("category", "color") or not key or len(key) > (20 if kind == "color" else 100) or not ru:
+            flash("Проверьте название")
+        else:
+            label = ensure_label(kind, key, ru)
+            label.ru = ru[:100]
+            label.en = request.form.get("en", "").strip()[:100]
+            label.tk = request.form.get("tk", "").strip()[:100]
+            db.session.commit()
+            return redirect(url_for("admin_labels"))
+    labels = db.session.scalars(db.select(CatalogLabel).order_by(CatalogLabel.kind, CatalogLabel.ru)).all()
+    return render_template("admin_labels.html", labels=labels)
 
 @app.post("/admin/products/<int:item_id>/delete")
 @admin_required
@@ -370,9 +512,17 @@ def init_db():
         db.session.execute(db.text("ALTER TABLE product ADD COLUMN active BOOLEAN NOT NULL DEFAULT true"))
     if "description" not in columns:
         db.session.execute(db.text("ALTER TABLE product ADD COLUMN description TEXT NOT NULL DEFAULT ''"))
+    if "translations" not in columns:
+        db.session.execute(db.text("ALTER TABLE product ADD COLUMN translations JSON NOT NULL DEFAULT '{}'"))
+    slide_columns = {column["name"] for column in db.inspect(db.engine).get_columns("slide")}
+    if "translations" not in slide_columns:
+        db.session.execute(db.text("ALTER TABLE slide ADD COLUMN translations JSON NOT NULL DEFAULT '{}'"))
     order_columns = {column["name"] for column in db.inspect(db.engine).get_columns("order")}
     if "status" not in order_columns:
         db.session.execute(db.text("""ALTER TABLE "order" ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'pending'"""))
+    db.session.commit()
+    sync_labels()
+    translate_examples()
     db.session.commit()
     click.echo("Таблицы созданы")
 
@@ -390,6 +540,9 @@ def seed_db():
             db.session.add(Product(name=name, category=category, price=price, art=art, color=color))
     if not db.session.scalar(db.select(Slide.id).limit(1)):
         db.session.add(Slide(title="Вещи с характером", text="Простые предметы для дома, работы и прогулок.", link="/#catalog"))
+    db.session.flush()
+    sync_labels()
+    translate_examples()
     db.session.commit()
     click.echo("Примеры добавлены")
 

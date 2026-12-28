@@ -4,6 +4,11 @@
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Заголовок · до 8 слов<input name="title" required maxlength="160" value="{{ request.form.get('title', slide.title or '') }}"></label>
 <label>Текст · до 20 слов<textarea name="text" maxlength="500">{{ request.form.get('text', slide.text or '') }}</textarea></label>
+{% for code, title in [('en','English'),('tk','Türkmençe')] %}
+<fieldset class="translation-fields"><legend>{{ title }}</legend>
+<label>Заголовок · до 8 слов<input name="title_{{ code }}" maxlength="160" value="{{ request.form.get('title_' ~ code, (slide.translations or {}).get(code, {}).get('title', '')) }}"></label>
+<label>Текст · до 20 слов<textarea name="text_{{ code }}" maxlength="500">{{ request.form.get('text_' ~ code, (slide.translations or {}).get(code, {}).get('text', '')) }}</textarea></label>
+</fieldset>{% endfor %}
 <label>Ссылка на кнопку (необязательно)<input name="link" placeholder="/#catalog или https://..." value="{{ request.form.get('link', slide.link or '') }}"></label>
 <label>Порядок<input type="number" name="position" value="{{ request.form.get('position', slide.position or 0) }}"></label>
 {% if slide.image %}<img class="preview" src="{{ slide.image }}" alt="Текущее изображение">{% endif %}

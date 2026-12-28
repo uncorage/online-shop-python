@@ -1,6 +1,6 @@
-{% extends "base.html" %}{% block title %}Оформление — Точка{% endblock %}
-{% block content %}<section class="page"><h1>Оформление заказа</h1>
-{% for i in items %}<div class="row"><span>{{ i.product.name }} × {{ i.quantity }}</span><strong>{{ (i.product.price * i.quantity)|rub }}</strong></div>{% endfor %}
-<div class="total">Итого <strong>{{ total|rub }}</strong></div>
-<form class="checkout" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Ваше имя<input name="name" required maxlength="120" autocomplete="name"></label>
-<label>Телефон<input name="phone" type="tel" required maxlength="40" autocomplete="tel"></label><button>Подтвердить заказ</button></form></section>{% endblock %}
+{% extends "base.html" %}{% block title %}{{ t('checkout_title') }} — Ara-Shop{% endblock %}
+{% block content %}<section class="page"><h1>{{ t('checkout_title') }}</h1>
+{% for i in items %}<div class="row"><span>{{ localized(i.product, 'name') }} × {{ i.quantity }}</span><strong>{{ (i.product.price * i.quantity)|rub }}</strong></div>{% endfor %}
+<div class="total">{{ t('total') }} <strong>{{ total|rub }}</strong></div>
+<form class="checkout" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>{{ t('your_name') }}<input name="name" required maxlength="120" autocomplete="name"></label>
+<label>{{ t('phone') }}<input name="phone" type="tel" required maxlength="40" autocomplete="tel"></label><button>{{ t('confirm') }}</button></form></section>{% endblock %}

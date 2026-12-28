@@ -75,3 +75,15 @@
 
 .order-status-form{margin-top:14px}
 .order-status-form[hidden]{display:none}
+
+.language-picker{display:flex;gap:3px;align-items:center}
+.language-picker button{background:transparent;color:#68665e;padding:5px 7px;font-size:12px;border-radius:6px}
+.language-picker button.chosen{background:#e8e4da;color:#303b30}
+.brand .mark{margin:0 2px}
+.translation-fields,.label-editor{border:1px solid #dedbd3;border-radius:10px;padding:14px;display:grid;gap:12px}
+.translation-fields label{display:grid;gap:5px}
+#new-category-field[hidden]{display:none}
+.label-editor{margin:10px 0;display:block}
+.label-editor summary{cursor:pointer;font-weight:600}
+.label-editor form{margin-top:14px}
+@media(max-width:600px){.nav{height:auto;min-height:62px;gap:8px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}.nav nav{gap:8px;flex-wrap:wrap}}

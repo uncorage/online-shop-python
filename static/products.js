@@ -23,8 +23,8 @@ if (productDialog) {
     opener = card.querySelector('.product-open');
     productDialog.querySelector('#product-dialog-title').textContent = product.name;
     productDialog.querySelector('[data-product-category]').textContent = product.category;
-    productDialog.querySelector('[data-product-color]').textContent = 'Цвет · ' + product.color;
-    productDialog.querySelector('[data-product-description]').textContent = product.description || 'Описание пока не добавлено.';
+    productDialog.querySelector('[data-product-color]').textContent = product.color_label + ' · ' + product.color;
+    productDialog.querySelector('[data-product-description]').textContent = product.description || product.no_description;
     productDialog.querySelector('[data-product-price]').textContent = product.price;
     productDialog.querySelector('#product-dialog-add').action = product.add_url;
     image.alt = product.name;

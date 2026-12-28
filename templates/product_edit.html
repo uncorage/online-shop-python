@@ -2,17 +2,35 @@
 <section class="page"><h1>{{ 'Редактировать товар' if product.id else 'Новый товар' }}</h1>
 <form class="checkout" method="post" enctype="multipart/form-data">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<label>Название<input name="name" required maxlength="160" value="{{ request.form.get('name', product.name or '') }}"></label>
+<fieldset class="translation-fields"><legend>Название</legend>
+<label>Русский<input name="name" required maxlength="160" value="{{ request.form.get('name', product.name or '') }}"></label>
+{% for code, title in [('en','English'),('tk','Türkmençe')] %}
+<label>{{ title }}<input name="name_{{ code }}" maxlength="160" value="{{ request.form.get('name_' ~ code, (product.translations or {}).get(code, {}).get('name', '')) }}"></label>
+{% endfor %}</fieldset>
 {% set selected_category = request.form.get('category', product.category or '') %}
 <label>Категория<select name="category" id="category-select" required>
 <option value="" disabled {% if not selected_category %}selected{% endif %}>Выберите категорию</option>
-{% for c in categories %}<option value="{{ c }}" {% if c == selected_category %}selected{% endif %}>{{ c }}</option>{% endfor %}
+{% for c in categories %}<option value="{{ c }}" {% if c == selected_category %}selected{% endif %}>{{ label_lookup('category', c).ru if label_lookup('category', c) else c }}</option>{% endfor %}
 <option value="__new__" {% if selected_category == '__new__' %}selected{% endif %}>Добавить новую категорию</option></select></label>
-<label id="new-category-field">Название новой категории<input name="new_category" maxlength="100" value="{{ request.form.get('new_category', '') }}"></label>
-<label>Описание<textarea name="description" maxlength="5000" placeholder="Подробная информация о товаре">{{ request.form.get('description', product.description or '') }}</textarea></label>
+<div id="new-category-field" class="translation-fields">
+<label>Новая категория · русский<input name="new_category" maxlength="100" value="{{ request.form.get('new_category', '') }}"></label>
+{% for code, title in [('en','English'),('tk','Türkmençe')] %}
+<label>Категория · {{ title }}<input name="new_category_{{ code }}" maxlength="100" value="{{ request.form.get('new_category_' ~ code, '') }}"></label>
+{% endfor %}</div>
+<fieldset class="translation-fields"><legend>Описание</legend>
+<label>Русский<textarea name="description" maxlength="5000">{{ request.form.get('description', product.description or '') }}</textarea></label>
+{% for code, title in [('en','English'),('tk','Türkmençe')] %}
+<label>{{ title }}<textarea name="description_{{ code }}" maxlength="5000">{{ request.form.get('description_' ~ code, (product.translations or {}).get(code, {}).get('description', '')) }}</textarea></label>
+{% endfor %}</fieldset>
 <label>Цена, ₽<input type="number" name="price" min="0" max="2000000000" required value="{{ request.form.get('price', product.price if product.price is not none else '') }}"></label>
 <label>Иллюстрация без фото<select name="art">{% for a in arts %}<option value="{{ a }}" {% if a == product.art %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
-<label>Цвет<input name="color" required maxlength="20" placeholder="Например, тёмно-синий" value="{{ request.form.get('color', color_labels.get(product.color, product.color or '')) }}"></label>
+<label>Цвет<input name="color" list="color-options" required maxlength="20" placeholder="Например, тёмно-синий" value="{{ request.form.get('color', product.color or '') }}"></label>
+<datalist id="color-options">{% for c in colors %}<option value="{{ c.key }}">{{ c.ru }}</option>{% endfor %}</datalist>
+<p><a href="{{ url_for('admin_labels') }}">Переводы категорий и цветов</a></p>
+<fieldset class="translation-fields"><legend>Перевод нового цвета</legend>
+{% for code, title in [('en','English'),('tk','Türkmençe')] %}
+<label>{{ title }}<input name="color_{{ code }}" maxlength="100" value="{{ request.form.get('color_' ~ code, '') }}"></label>
+{% endfor %}</fieldset>
 <label>Активность<select name="active">
 <option value="active" {% if product.active %}selected{% endif %}>Активен</option>
 <option value="" {% if not product.active %}selected{% endif %}>Неактивен</option></select></label>

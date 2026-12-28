@@ -1,6 +1,6 @@
 {% extends "admin_section.html" %}
 {% block section_content %}
-<div class="admin-title"><h2>Товары</h2><a class="button" href="{{ url_for('product_edit') }}">Добавить товар</a></div>
+<div class="admin-title"><h2>Товары</h2><a class="button secondary" href="{{ url_for('admin_labels') }}">Категории и цвета</a><a class="button" href="{{ url_for('product_edit') }}">Добавить товар</a></div>
 {% for p in products %}<div class="row admin-row"><div><strong>{{ p.name }}</strong><small>{{ p.price|rub }} · {{ p.category }} · {{ 'Активен' if p.active else 'Неактивен' }}</small></div>
 <div class="actions"><a class="button secondary" href="{{ url_for('product_edit', item_id=p.id) }}">Изменить</a>
 <form method="post" action="{{ url_for('product_delete', item_id=p.id) }}" onsubmit="return confirm('Удалить товар?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Удалить</button></form></div></div>

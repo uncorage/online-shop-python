@@ -1,12 +1,17 @@
 <!doctype html>
-<html lang="ru">
+<html lang="{{ lang }}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Точка — магазин вещей{% endblock %}</title>
+<title>{% block title %}Ara-Shop{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
 <body>
-<header><div class="wrap nav"><a class="brand" href="{{ url_for('index') }}"><span class="mark">●</span> Точка</a>
-<nav><a href="{{ url_for('index') }}">Каталог</a><a class="cartlink" href="{{ url_for('cart') }}">Корзина <span>{{ cart_count }}</span></a></nav></div></header>
+<header><div class="wrap nav"><a class="brand" href="{{ url_for('index') }}">Ara<span class="mark">●</span>Shop</a>
+<nav><a href="{{ url_for('index') }}">{{ t('catalog') }}</a><a class="cartlink" href="{{ url_for('cart') }}">{{ t('cart') }} <span>{{ cart_count }}</span></a>
+<form class="language-picker" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="next" value="{{ request.full_path }}">
+{% for code, name in [('ru','RU'),('en','EN'),('tk','TM')] %}
+<button type="submit" formaction="{{ url_for('set_language', lang=code) }}" class="{{ 'chosen' if lang == code }}" aria-label="{{ name }}" aria-pressed="{{ 'true' if lang == code else 'false' }}">{{ name }}</button>
+{% endfor %}</form></nav></div></header>
 <main class="wrap">{% for message in get_flashed_messages() %}<div class="notice">{{ message }}</div>{% endfor %}
 {% block content %}{% endblock %}</main>
-<footer><div class="wrap">Точка · Магазин вещей для дома</div></footer>
+<footer><div class="wrap">Ara-Shop · {{ t('footer') }}</div></footer>
 </body></html>
