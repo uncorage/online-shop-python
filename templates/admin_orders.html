@@ -1,6 +1,6 @@
 {% extends "admin_section.html" %}
 {% block section_content %}
 <h2>Последние заказы</h2>
-{% for o in orders %}<div class="row admin-row"><div><strong>№{{ o.id }} · {{ o.name }}</strong><small>{{ o.phone }} · {{ o.created_at }}</small></div><strong>{{ o.total|rub }}</strong></div>
+{% for o in orders %}<div class="row admin-row"><div><strong>№{{ o.id }} · {{ o.name }} · {{ o.phone }}</strong><small>{{ o.created_at }}</small></div><strong>{{ o.total|rub }}</strong></div>
 {% else %}<p>Заказов пока нет.</p>{% endfor %}
 {% endblock %}
