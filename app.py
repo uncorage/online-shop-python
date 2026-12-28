@@ -12,7 +12,7 @@ from flask import Flask, flash, redirect, render_template, request, send_from_di
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import URL
-from localization import UI
+from localization import UI, ADMIN_UI
 
 app = Flask(__name__)
 database_url = os.environ.get("DATABASE_URL") or URL.create(
@@ -94,7 +94,7 @@ def language():
     return session.get("language", "ru") if session.get("language", "ru") in LANGUAGES else "ru"
 
 def translate(key):
-    return UI.get(language(), {}).get(key, UI["ru"].get(key, key))
+    return UI.get(language(), {}).get(key, ADMIN_UI.get(language(), {}).get(key, UI["ru"].get(key, key)))
 
 def localized(obj, field):
     base = obj.get(field, "") if isinstance(obj, dict) else getattr(obj, field, "")
@@ -276,7 +276,7 @@ def admin_login():
         if expected and secrets.compare_digest(supplied.encode(), expected.encode()):
             session["admin"] = True
             return redirect(url_for("admin"))
-        flash("Неверный пароль или админка не настроена")
+        flash(translate("Неверный пароль или админка не настроена"))
     return render_template("admin_login.html")
 
 @app.post("/admin/logout")
@@ -316,7 +316,7 @@ def order_lines(raw_items):
         product = item.get("product")
         if not isinstance(product, dict):
             continue
-        lines.append({"id": product.get("id"), "name": product.get("name", ""),
+        lines.append({"id": product.get("id"), "name": localized(product, "name"),
                       "quantity": item.get("quantity", 0)})
     return lines
 
@@ -333,7 +333,7 @@ def order_status(item_id):
     order = db.get_or_404(Order, item_id)
     status = request.form.get("status")
     if status not in STATUSES:
-        flash("Выберите статус заказа")
+        flash(translate("Выберите статус заказа"))
     else:
         order.status = status
         db.session.commit()
@@ -429,7 +429,7 @@ def product_edit(item_id=None):
             db.session.commit()
             return redirect(url_for("admin_products"))
         except ValueError as error:
-            flash(str(error) if str(error) == "Выберите JPG, PNG, WebP или GIF" else "Проверьте поля товара")
+            flash(translate(str(error) if str(error) == "Выберите JPG, PNG, WebP или GIF" else "Проверьте поля товара"))
     return render_template("product_edit.html", product=product, arts=ARTS, categories=categories,
                            colors=colors, label_lookup=lambda kind, key: db.session.get(CatalogLabel, (kind, key)))
 
@@ -445,7 +445,7 @@ def slide_edit(item_id=None):
             translations = form_translations(("title", "text"))
             texts = [{"title": title, "text": text}, *translations.values()]
             if any(len(v["title"].split()) > 8 or len(v["text"].split()) > 20 for v in texts):
-                flash("Заголовок должен содержать до 8 слов, текст — до 20")
+                flash(translate("Заголовок должен содержать до 8 слов, текст — до 20"))
                 return render_template("slide_edit.html", slide=slide)
             if len(title) > 160 or len(text) > 500:
                 raise ValueError()
@@ -466,7 +466,7 @@ def slide_edit(item_id=None):
             db.session.commit()
             return redirect(url_for("admin_slides"))
         except ValueError:
-            flash("Проверьте заголовок, ссылку, порядок и формат изображения")
+            flash(translate("Проверьте заголовок, ссылку, порядок и формат изображения"))
     return render_template("slide_edit.html", slide=slide)
 
 @app.route("/admin/labels", methods=["GET", "POST"])
@@ -478,7 +478,7 @@ def admin_labels():
         ru = request.form.get("ru", "").strip()
         key = key or ru
         if kind not in ("category", "color") or not key or len(key) > (20 if kind == "color" else 100) or not ru:
-            flash("Проверьте название")
+            flash(translate("Проверьте название"))
         else:
             label = ensure_label(kind, key, ru)
             label.ru = ru[:100]

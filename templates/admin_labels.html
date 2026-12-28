@@ -1,25 +1,25 @@
 {% extends "admin_section.html" %}
 {% block section_content %}
-<h2>Категории и цвета</h2>
-<p>Названия используются в карточках товаров и фильтрах.</p>
+<h2>{{ t('Категории и цвета') }}</h2>
+<p>{{ t('Названия используются в карточках товаров и фильтрах.') }}</p>
 {% for kind, title in [('category','Категории'),('color','Цвета')] %}
-<h2 class="admin-heading">{{ title }}</h2>
+<h2 class="admin-heading">{{ t(title) }}</h2>
 {% for label in labels if label.kind == kind %}
-<details class="label-editor"><summary>{{ label.ru }}</summary>
+<details class="label-editor"><summary>{{ label_text(kind, label.key) }}</summary>
 <form class="checkout" method="post">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="key" value="{{ label.key }}">
-<label>Русский<input name="ru" required maxlength="100" value="{{ label.ru }}"></label>
+<label>{{ t('Русский') }}<input name="ru" required maxlength="100" value="{{ label.ru }}"></label>
 <label>English<input name="en" maxlength="100" value="{{ label.en or '' }}"></label>
 <label>Türkmençe<input name="tk" maxlength="100" value="{{ label.tk or '' }}"></label>
-<button>Сохранить</button></form></details>
+<button>{{ t('Сохранить') }}</button></form></details>
 {% endfor %}
-<details class="label-editor"><summary>Добавить · {{ title }}</summary>
+<details class="label-editor"><summary>{{ t('Добавить') }} · {{ t(title) }}</summary>
 <form class="checkout" method="post">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="{{ kind }}">
-<label>Русский<input name="ru" required maxlength="{{ 20 if kind == 'color' else 100 }}"></label>
+<label>{{ t('Русский') }}<input name="ru" required maxlength="{{ 20 if kind == 'color' else 100 }}"></label>
 <label>English<input name="en" maxlength="100"></label>
 <label>Türkmençe<input name="tk" maxlength="100"></label>
-<button>Добавить</button></form></details>
+<button>{{ t('Добавить') }}</button></form></details>
 {% endfor %}
 {% endblock %}

@@ -1,23 +1,23 @@
 {% extends "base.html" %}{% block content %}
-<section class="page"><h1>{{ 'Редактировать объявление' if slide.id else 'Новое объявление' }}</h1>
-<form class="checkout" method="post" enctype="multipart/form-data">
+<section class="page"><h1>{{ t('Редактировать объявление') if slide.id else t('Новое объявление') }}</h1>
+<form class="checkout" data-word-error="{{ t('Максимум {limit} слов') }}" method="post" enctype="multipart/form-data">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<label>Заголовок · до 8 слов<input name="title" required maxlength="160" value="{{ request.form.get('title', slide.title or '') }}"></label>
-<label>Текст · до 20 слов<textarea name="text" maxlength="500">{{ request.form.get('text', slide.text or '') }}</textarea></label>
+<label>{{ t('Заголовок · до 8 слов') }}<input name="title" required maxlength="160" value="{{ request.form.get('title', slide.title or '') }}"></label>
+<label>{{ t('Текст · до 20 слов') }}<textarea name="text" maxlength="500">{{ request.form.get('text', slide.text or '') }}</textarea></label>
 {% for code, title in [('en','English'),('tk','Türkmençe')] %}
 <fieldset class="translation-fields"><legend>{{ title }}</legend>
-<label>Заголовок · до 8 слов<input name="title_{{ code }}" maxlength="160" value="{{ request.form.get('title_' ~ code, (slide.translations or {}).get(code, {}).get('title', '')) }}"></label>
-<label>Текст · до 20 слов<textarea name="text_{{ code }}" maxlength="500">{{ request.form.get('text_' ~ code, (slide.translations or {}).get(code, {}).get('text', '')) }}</textarea></label>
+<label>{{ t('Заголовок · до 8 слов') }}<input name="title_{{ code }}" maxlength="160" value="{{ request.form.get('title_' ~ code, (slide.translations or {}).get(code, {}).get('title', '')) }}"></label>
+<label>{{ t('Текст · до 20 слов') }}<textarea name="text_{{ code }}" maxlength="500">{{ request.form.get('text_' ~ code, (slide.translations or {}).get(code, {}).get('text', '')) }}</textarea></label>
 </fieldset>{% endfor %}
-<label>Ссылка на кнопку (необязательно)<input name="link" placeholder="/#catalog или https://..." value="{{ request.form.get('link', slide.link or '') }}"></label>
-<label>Порядок<input type="number" name="position" value="{{ request.form.get('position', slide.position or 0) }}"></label>
-{% if slide.image %}<img class="preview" src="{{ slide.image }}" alt="Текущее изображение">{% endif %}
-<label>Изображение (до 5 МБ)<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
-<label>Активность<select name="active">
-<option value="active" {% if slide.active %}selected{% endif %}>Активен</option>
-<option value="" {% if not slide.active %}selected{% endif %}>Неактивен</option>
+<label>{{ t('Ссылка на кнопку (необязательно)') }}<input name="link" placeholder="/#catalog или https://..." value="{{ request.form.get('link', slide.link or '') }}"></label>
+<label>{{ t('Порядок') }}<input type="number" name="position" value="{{ request.form.get('position', slide.position or 0) }}"></label>
+{% if slide.image %}<img class="preview" src="{{ slide.image }}" alt="{{ t('Текущее изображение') }}">{% endif %}
+<label>{{ t('Изображение (до 5 МБ)') }}<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+<label>{{ t('Активность') }}<select name="active">
+<option value="active" {% if slide.active %}selected{% endif %}>{{ t('Активен') }}</option>
+<option value="" {% if not slide.active %}selected{% endif %}>{{ t('Неактивен') }}</option>
 </select></label>
-<div class="actions"><button>Сохранить</button><a class="button secondary" href="{{ url_for('admin_slides') }}">Назад</a></div>
+<div class="actions"><button>{{ t('Сохранить') }}</button><a class="button secondary" href="{{ url_for('admin_slides') }}">{{ t('Назад') }}</a></div>
 </form></section>
 <script src="{{ url_for('static', filename='slide-form.js') }}" defer></script>
 {% endblock %}

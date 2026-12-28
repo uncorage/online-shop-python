@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="page admin-page">
-<div class="admin-title"><h1>Админка</h1>
-<form method="post" action="{{ url_for('admin_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">Выйти</button></form></div>
+<div class="admin-title"><h1>{{ t('Админка') }}</h1>
+<form method="post" action="{{ url_for('admin_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">{{ t('Выйти') }}</button></form></div>
 {% block admin_content %}
-<p>Выберите раздел для управления магазином.</p>
+<p>{{ t('Выберите раздел для управления магазином.') }}</p>
 <div class="admin-menu">
-<a class="button" href="{{ url_for('admin_products') }}">Товары</a>
-<a class="button" href="{{ url_for('admin_slides') }}">Слайды</a>
-<a class="button" href="{{ url_for('admin_orders') }}">Заказы</a>
+<a class="button" href="{{ url_for('admin_products') }}">{{ t('Товары') }}</a>
+<a class="button" href="{{ url_for('admin_slides') }}">{{ t('Слайды') }}</a>
+<a class="button" href="{{ url_for('admin_orders') }}">{{ t('Заказы') }}</a>
 </div>
 {% endblock %}
 </section>
