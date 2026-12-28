@@ -1,0 +1,9 @@
+{% extends "admin.html" %}
+{% block admin_content %}
+<nav class="admin-menu admin-tabs">
+<a class="button {{ 'current' if request.endpoint == 'admin_products' else 'secondary' }}" href="{{ url_for('admin_products') }}">Товары</a>
+<a class="button {{ 'current' if request.endpoint == 'admin_slides' else 'secondary' }}" href="{{ url_for('admin_slides') }}">Слайды</a>
+<a class="button {{ 'current' if request.endpoint == 'admin_orders' else 'secondary' }}" href="{{ url_for('admin_orders') }}">Заказы</a>
+</nav>
+{% block section_content %}{% endblock %}
+{% endblock %}

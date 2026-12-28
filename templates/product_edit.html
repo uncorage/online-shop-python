@@ -7,7 +7,12 @@
 <label>Цена, ₽<input type="number" name="price" min="0" max="2000000000" required value="{{ request.form.get('price', product.price if product.price is not none else '') }}"></label>
 <label>Иллюстрация без фото<select name="art">{% for a in arts %}<option value="{{ a }}" {% if a == product.art %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
 <label>Цвет<select name="color">{% for c in colors %}<option value="{{ c }}" {% if c == product.color %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+<label>Активность<select name="active">
+<option value="active" {% if product.active %}selected{% endif %}>Активен</option>
+<option value="" {% if not product.active %}selected{% endif %}>Неактивен</option></select></label>
+<label>Статус<select name="status">{% for key, label in statuses.items() %}
+<option value="{{ key }}" {% if key == product.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 {% if product.image %}<img class="preview" src="{{ product.image }}" alt="Текущее фото">{% endif %}
 <label>Фото (до 5 МБ)<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
-<div class="actions"><button>Сохранить</button><a class="button secondary" href="{{ url_for('admin') }}">Назад</a></div>
+<div class="actions"><button>Сохранить</button><a class="button secondary" href="{{ url_for('admin_products') }}">Назад</a></div>
 </form></section>{% endblock %}

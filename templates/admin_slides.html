@@ -1,0 +1,8 @@
+{% extends "admin_section.html" %}
+{% block section_content %}
+<div class="admin-title"><h2>Слайды</h2><a class="button" href="{{ url_for('slide_edit') }}">Добавить объявление</a></div>
+{% for s in slides %}<div class="row admin-row"><div><strong>{{ s.title }}</strong><small>Порядок {{ s.position }} · {{ 'Активен' if s.active else 'Неактивен' }}</small></div>
+<div class="actions"><a class="button secondary" href="{{ url_for('slide_edit', item_id=s.id) }}">Изменить</a>
+<form method="post" action="{{ url_for('slide_delete', item_id=s.id) }}" onsubmit="return confirm('Удалить объявление?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Удалить</button></form></div></div>
+{% else %}<p>Объявлений пока нет.</p>{% endfor %}
+{% endblock %}

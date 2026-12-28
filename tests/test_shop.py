@@ -46,12 +46,28 @@ class ShopTests(unittest.TestCase):
         product = db.session.scalar(db.select(Product).where(Product.name == "Тестовый товар"))
         self.assertEqual(product.price, 123)
         self.client.post("/admin/slides/new", data={"title": "Скидка", "text": "До воскресенья",
-                                                  "position": "2", "active": "on"})
+                                                  "position": "2", "active": "active"})
         slide = db.session.scalar(db.select(Slide).where(Slide.title == "Скидка"))
         self.assertIsNotNone(slide)
         self.assertIn("Скидка", self.client.get("/").get_data(as_text=True))
         self.client.post(f"/admin/slides/{slide.id}/delete")
         self.assertIsNone(db.session.get(Slide, slide.id))
+
+    def test_admin_sections_and_product_status(self):
+        self.login()
+        for path in ("/admin", "/admin/products", "/admin/slides", "/admin/orders"):
+            self.assertEqual(self.client.get(path).status_code, 200)
+        product = db.session.scalar(db.select(Product).order_by(Product.id))
+        self.client.post(f"/admin/products/{product.id}/edit", data={
+            "name": product.name, "category": product.category, "price": str(product.price),
+            "art": product.art, "color": product.color, "active": "", "status": "shipped"
+        })
+        db.session.refresh(product)
+        self.assertFalse(product.active)
+        self.assertEqual(product.status, "shipped")
+        self.assertNotIn(product.name, self.client.get("/").get_data(as_text=True))
+        self.client.post(f"/cart/add/{product.id}")
+        self.assertIn("Корзина пока пуста", self.client.get("/cart").get_data(as_text=True))
 
     def test_invalid_admin_input(self):
         self.login()

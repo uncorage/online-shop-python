@@ -44,6 +44,8 @@ class Product(db.Model):
     art = db.Column(db.String(20), nullable=False, default="mug")
     color = db.Column(db.String(20), nullable=False, default="peach")
     image = db.Column(db.String(300), default="")
+    active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    status = db.Column(db.String(20), nullable=False, default="pending", server_default="pending")
 
     def as_dict(self):
         return {key: getattr(self, key) for key in ("id", "name", "category", "price", "art", "color", "image")}
@@ -68,6 +70,7 @@ class Order(db.Model):
 
 ARTS = ("mug", "lamp", "book", "bag")
 COLORS = ("peach", "cream", "sage", "lavender")
+STATUSES = {"pending": "В ожидании", "rejected": "Отклонён", "shipped": "Отправлен"}
 
 def cart_items():
     quantities = session.get("cart", {})
@@ -86,7 +89,7 @@ def cart_count():
 @app.get("/")
 def index():
     category = request.args.get("category", "")
-    all_products = db.session.scalars(db.select(Product).order_by(Product.id)).all()
+    all_products = db.session.scalars(db.select(Product).where(Product.active.is_(True)).order_by(Product.id)).all()
     products = [p for p in all_products if not category or p.category == category]
     slides = db.session.scalars(db.select(Slide).where(Slide.active.is_(True)).order_by(Slide.position, Slide.id)).all()
     return render_template("index.html", products=products, categories=list(dict.fromkeys(p.category for p in all_products)),
@@ -94,7 +97,8 @@ def index():
 
 @app.post("/cart/add/<int:product_id>")
 def add(product_id):
-    if not db.session.get(Product, product_id):
+    product = db.session.get(Product, product_id)
+    if not product or not product.active:
         return redirect(url_for("index"))
     cart = dict(session.get("cart", {}))
     key = str(product_id)
@@ -166,9 +170,25 @@ def admin_logout():
 @app.get("/admin")
 @admin_required
 def admin():
-    return render_template("admin.html", products=db.session.scalars(db.select(Product).order_by(Product.id)).all(),
-                           slides=db.session.scalars(db.select(Slide).order_by(Slide.position, Slide.id)).all(),
-                           orders=db.session.scalars(db.select(Order).order_by(Order.id.desc()).limit(100)).all())
+    return render_template("admin.html")
+
+@app.get("/admin/products")
+@admin_required
+def admin_products():
+    products = db.session.scalars(db.select(Product).order_by(Product.id)).all()
+    return render_template("admin_products.html", products=products, statuses=STATUSES)
+
+@app.get("/admin/slides")
+@admin_required
+def admin_slides():
+    slides = db.session.scalars(db.select(Slide).order_by(Slide.position, Slide.id)).all()
+    return render_template("admin_slides.html", slides=slides)
+
+@app.get("/admin/orders")
+@admin_required
+def admin_orders():
+    orders = db.session.scalars(db.select(Order).order_by(Order.id.desc()).limit(100)).all()
+    return render_template("admin_orders.html", orders=orders)
 
 def save_image(existing):
     upload = request.files.get("image_file")
@@ -192,24 +212,26 @@ def uploaded_file(filename):
 @app.route("/admin/products/<int:item_id>/edit", methods=["GET", "POST"])
 @admin_required
 def product_edit(item_id=None):
-    product = db.get_or_404(Product, item_id) if item_id else Product(art="mug", color="peach", image="")
+    product = db.get_or_404(Product, item_id) if item_id else Product(art="mug", color="peach", image="", active=True, status="pending")
     if request.method == "POST":
         try:
             name = request.form.get("name", "").strip()[:160]
             category = request.form.get("category", "").strip()[:100]
             price = int(request.form.get("price", ""))
             art, color = request.form.get("art"), request.form.get("color")
-            if not name or not category or not 0 <= price <= 2_000_000_000 or art not in ARTS or color not in COLORS:
+            status = request.form.get("status", "pending")
+            if not name or not category or not 0 <= price <= 2_000_000_000 or art not in ARTS or color not in COLORS or status not in STATUSES:
                 raise ValueError("Проверьте поля товара")
             image = save_image(product.image or "")
             product.name, product.category, product.price = name, category, price
             product.art, product.color, product.image = art, color, image
+            product.active, product.status = request.form.get("active") == "active", status
             db.session.add(product)
             db.session.commit()
-            return redirect(url_for("admin"))
+            return redirect(url_for("admin_products"))
         except ValueError as error:
             flash(str(error) if str(error) == "Выберите JPG, PNG, WebP или GIF" else "Проверьте поля товара")
-    return render_template("product_edit.html", product=product, arts=ARTS, colors=COLORS)
+    return render_template("product_edit.html", product=product, arts=ARTS, colors=COLORS, statuses=STATUSES)
 
 @app.route("/admin/slides/new", methods=["GET", "POST"])
 @app.route("/admin/slides/<int:item_id>/edit", methods=["GET", "POST"])
@@ -230,10 +252,10 @@ def slide_edit(item_id=None):
             image = save_image(slide.image or "")
             slide.title, slide.text = title, request.form.get("text", "").strip()[:500]
             slide.position, slide.link = position, link
-            slide.active, slide.image = "active" in request.form, image
+            slide.active, slide.image = request.form.get("active") == "active", image
             db.session.add(slide)
             db.session.commit()
-            return redirect(url_for("admin"))
+            return redirect(url_for("admin_slides"))
         except ValueError:
             flash("Проверьте заголовок, ссылку, порядок и формат изображения")
     return render_template("slide_edit.html", slide=slide)
@@ -243,19 +265,25 @@ def slide_edit(item_id=None):
 def product_delete(item_id):
     db.session.delete(db.get_or_404(Product, item_id))
     db.session.commit()
-    return redirect(url_for("admin"))
+    return redirect(url_for("admin_products"))
 
 @app.post("/admin/slides/<int:item_id>/delete")
 @admin_required
 def slide_delete(item_id):
     db.session.delete(db.get_or_404(Slide, item_id))
     db.session.commit()
-    return redirect(url_for("admin"))
+    return redirect(url_for("admin_slides"))
 
 @app.cli.command("init-db")
 def init_db():
-    """Create database tables."""
+    """Create tables and add product status fields to existing installations."""
     db.create_all()
+    columns = {column["name"] for column in db.inspect(db.engine).get_columns("product")}
+    if "active" not in columns:
+        db.session.execute(db.text("ALTER TABLE product ADD COLUMN active BOOLEAN NOT NULL DEFAULT true"))
+    if "status" not in columns:
+        db.session.execute(db.text("ALTER TABLE product ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'pending'"))
+    db.session.commit()
     click.echo("Таблицы созданы")
 
 @app.cli.command("seed-db")
