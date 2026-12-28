@@ -17,8 +17,8 @@
 <div class="filters"><a class="{{ 'active' if not selected }}" href="{{ url_for('index') }}">{{ t('all') }}</a>
 {% for c in categories %}<a class="{{ 'active' if selected == c }}" href="{{ url_for('index', category=c) }}">{{ label_text('category', c) }}</a>{% endfor %}</div>
 <div class="grid">{% for p in products %}
-<article class="product product-card" data-product='{{ {"name": localized(p, "name"), "category": label_text("category", p.category), "color": label_text("color", p.color), "color_label": t("color"), "no_description": t("no_description"), "price": p.price|rub, "description": localized(p, "description"), "art": p.art, "images": galleries[p.id], "add_url": url_for("add", product_id=p.id)}|tojson }}'><div class="art {{ p.color if p.color in color_labels else 'cream' }}">{% if p.image %}<img class="product-image" src="{{ p.image }}" alt="{{ localized(p, 'name') }}">{% else %}<svg viewBox="0 0 240 180" aria-hidden="true"><use href="{{ url_for('static', filename='objects.svg') }}#{{ p.art }}"></use></svg>{% endif %}</div>
-<div class="details"><div class="category">{{ label_text('category', p.category) }}</div><h3><button class="product-open" type="button" aria-haspopup="dialog">{{ localized(p, 'name') }}</button></h3><small class="product-color">{{ t('color') }} · {{ label_text('color', p.color) }}</small><div class="buy"><strong>{{ p.price|rub }}</strong><form method="post" action="{{ url_for('add', product_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>{{ t('add') }} +</button></form></div></div></article>
+<article class="product product-card" data-product='{{ {"name": localized(p, "name"), "category": label_text("category", p.category), "color": label_text("color", p.color), "color_label": t("color"), "no_description": t("no_description"), "price": p.price|tmt, "description": localized(p, "description"), "art": p.art, "images": galleries[p.id], "add_url": url_for("add", product_id=p.id)}|tojson }}'><div class="art {{ p.color if p.color in color_labels else 'cream' }}">{% if p.image %}<img class="product-image" src="{{ p.image }}" alt="{{ localized(p, 'name') }}">{% else %}<svg viewBox="0 0 240 180" aria-hidden="true"><use href="{{ url_for('static', filename='objects.svg') }}#{{ p.art }}"></use></svg>{% endif %}</div>
+<div class="details"><div class="category">{{ label_text('category', p.category) }}</div><h3><button class="product-open" type="button" aria-haspopup="dialog">{{ localized(p, 'name') }}</button></h3><small class="product-color">{{ t('color') }} · {{ label_text('color', p.color) }}</small><div class="buy"><strong>{{ p.price|tmt }}</strong><form class="add-to-cart" method="post" action="{{ url_for('add', product_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>{{ t('add') }} +</button></form></div></div></article>
 {% endfor %}</div></section>
 <dialog id="product-dialog" class="product-dialog" aria-labelledby="product-dialog-title" data-symbol-url="{{ url_for('static', filename='objects.svg') }}">
 <div class="dialog-heading"><span class="eyebrow">{{ t('product') }}</span><form method="dialog"><button class="secondary" aria-label="{{ t('close') }}">✕</button></form></div>
@@ -30,7 +30,10 @@
 </div>
 <div class="product-info"><div class="category" data-product-category></div><h2 id="product-dialog-title"></h2>
 <p data-product-color></p><p class="product-description" data-product-description></p><strong data-product-price></strong>
-<form method="post" id="product-dialog-add"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>{{ t('add') }} +</button></form>
+<form class="add-to-cart" method="post" id="product-dialog-add"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>{{ t('add') }} +</button></form>
+<p class="cart-feedback" data-cart-feedback role="status" aria-live="polite"></p>
 </div></div></dialog>
+<div id="cart-toast" class="cart-toast" role="status" aria-live="polite" data-error="{{ t('cart_error') }}"></div>
 <script src="{{ url_for('static', filename='products.js') }}" defer></script>
+<script src="{{ url_for('static', filename='cart-ajax.js') }}" defer></script>
 {% endblock %}

@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import click
-from flask import Flask, flash, redirect, render_template, request, send_from_directory, session, url_for
+from flask import Flask, flash, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import URL
@@ -194,9 +194,9 @@ def cart_items():
     return [{"product": p.as_dict(), "quantity": int(quantities[str(p.id)])}
             for p in products if str(p.id) in quantities]
 
-@app.template_filter("rub")
-def rub(value):
-    return f"{value:,}".replace(",", " ") + " ₽"
+@app.template_filter("tmt")
+def tmt(value):
+    return f"{value:,}".replace(",", " ") + " TMT"
 
 @app.context_processor
 def cart_count():
@@ -215,12 +215,18 @@ def index():
 @app.post("/cart/add/<int:product_id>")
 def add(product_id):
     product = db.session.get(Product, product_id)
+    wants_json = request.accept_mimetypes.best == "application/json"
     if not product or not product.active:
+        if wants_json:
+            return jsonify(error=translate("cart_error")), 404
         return redirect(url_for("index"))
     cart = dict(session.get("cart", {}))
     key = str(product_id)
     cart[key] = min(int(cart.get(key, 0)) + 1, 99)
     session["cart"] = cart
+    if wants_json:
+        count = sum(item["quantity"] for item in cart_items())
+        return jsonify(count=count, message=translate("added"))
     flash(translate("added"))
     return redirect(url_for("index"))
 

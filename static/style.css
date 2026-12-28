@@ -87,3 +87,9 @@
 .label-editor summary{cursor:pointer;font-weight:600}
 .label-editor form{margin-top:14px}
 @media(max-width:600px){.nav{height:auto;min-height:62px;gap:8px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}.nav nav{gap:8px;flex-wrap:wrap}}
+
+.cart-toast{position:fixed;right:20px;bottom:20px;z-index:10;background:#334334;color:#fff;border-radius:10px;padding:12px 18px;opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .2s,transform .2s}
+.cart-toast.visible{opacity:1;transform:translateY(0)}
+.cart-feedback:empty{display:none}
+.cart-feedback{color:#334334;font-size:14px}
+button:disabled{opacity:.65;cursor:wait}

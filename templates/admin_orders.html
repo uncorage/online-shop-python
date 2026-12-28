@@ -3,7 +3,7 @@
 <h2>{{ t('Последние заказы') }}</h2>
 {% for o in orders %}<div class="row admin-row order-row order-status-{{ o.status if o.status in statuses else 'pending' }}" data-order-dialog="order-{{ o.id }}">
 <div><button type="button" class="order-open" aria-haspopup="dialog" aria-controls="order-{{ o.id }}">№{{ o.id }} · {{ o.name }} · {{ o.phone }}</button><small>{{ o.created_at }} · {{ t(statuses.get(o.status, 'В ожидании')) }}</small></div>
-<strong>{{ o.total|rub }}</strong></div>
+<strong>{{ o.total|tmt }}</strong></div>
 <dialog id="order-{{ o.id }}" class="order-dialog" aria-labelledby="order-title-{{ o.id }}">
 <div class="dialog-heading"><h2 id="order-title-{{ o.id }}">{{ t('Заказ') }} №{{ o.id }}</h2>
 <form method="dialog"><button class="secondary" aria-label="{{ t('Закрыть') }}">✕</button></form></div>
@@ -13,7 +13,7 @@
 <tbody>{% for line in lines_by_order[o.id] %}<tr><td>{{ line.id if line.id is not none else '—' }}</td>
 <td>{{ line.name }}</td><td>{{ line.quantity }}</td></tr>{% endfor %}</tbody></table>
 {% else %}<p>{{ t('Список товаров отсутствует.') }}</p>{% endif %}
-<div class="total">{{ t('total') }} <strong>{{ o.total|rub }}</strong></div>
+<div class="total">{{ t('total') }} <strong>{{ o.total|tmt }}</strong></div>
 <p>{{ t('Статус') }} · {{ t(statuses.get(o.status, 'В ожидании')) }}</p>
 <button type="button" data-show-order-status aria-expanded="false">{{ t('Изменить статус') }}</button>
 <form class="checkout order-status-form" method="post" action="{{ url_for('order_status', item_id=o.id) }}" hidden>

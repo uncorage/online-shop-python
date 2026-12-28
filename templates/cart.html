@@ -1,8 +1,8 @@
 {% extends "base.html" %}{% block title %}{{ t('cart') }} — Ara-Shop{% endblock %}
 {% block content %}<section class="page"><h1>{{ t('cart') }}</h1>
 {% if items %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-{% for i in items %}<div class="row"><div><strong>{{ localized(i.product, 'name') }}</strong><small>{{ i.product.price|rub }} {{ t('per_item') }}</small></div>
+{% for i in items %}<div class="row"><div><strong>{{ localized(i.product, 'name') }}</strong><small>{{ i.product.price|tmt }} {{ t('per_item') }}</small></div>
 <label>{{ t('quantity') }} <input type="number" name="{{ i.product.id }}" min="0" max="99" value="{{ i.quantity }}"></label></div>{% endfor %}
 <button class="secondary">{{ t('update_cart') }}</button></form>
-<div class="total">{{ t('total') }} <strong>{{ total|rub }}</strong></div><a class="button" href="{{ url_for('checkout') }}">{{ t('checkout') }} →</a>
+<div class="total">{{ t('total') }} <strong>{{ total|tmt }}</strong></div><a class="button" href="{{ url_for('checkout') }}">{{ t('checkout') }} →</a>
 {% else %}<p>{{ t('cart_empty') }}</p><a class="button" href="{{ url_for('index') }}">{{ t('to_catalog') }}</a>{% endif %}</section>{% endblock %}

@@ -21,6 +21,7 @@ if (productDialog) {
   function openProduct(card) {
     const product = JSON.parse(card.dataset.product);
     opener = card.querySelector('.product-open');
+    productDialog.querySelector('[data-cart-feedback]').textContent = '';
     productDialog.querySelector('#product-dialog-title').textContent = product.name;
     productDialog.querySelector('[data-product-category]').textContent = product.category;
     productDialog.querySelector('[data-product-color]').textContent = product.color_label + ' · ' + product.color;

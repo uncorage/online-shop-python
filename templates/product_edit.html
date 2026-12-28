@@ -22,7 +22,7 @@
 {% for code, title in [('en','English'),('tk','Türkmençe')] %}
 <label>{{ title }}<textarea name="description_{{ code }}" maxlength="5000">{{ request.form.get('description_' ~ code, (product.translations or {}).get(code, {}).get('description', '')) }}</textarea></label>
 {% endfor %}</fieldset>
-<label>{{ t('Цена, ₽') }}<input type="number" name="price" min="0" max="2000000000" required value="{{ request.form.get('price', product.price if product.price is not none else '') }}"></label>
+<label>{{ t('Цена, TMT') }}<input type="number" name="price" min="0" max="2000000000" required value="{{ request.form.get('price', product.price if product.price is not none else '') }}"></label>
 <label>{{ t('Иллюстрация без фото') }}<select name="art">{% for a in arts %}<option value="{{ a }}" {% if a == product.art %}selected{% endif %}>{{ t(a) }}</option>{% endfor %}</select></label>
 <label>{{ t('Цвет') }}<input name="color" list="color-options" required maxlength="20" placeholder="{{ t('Например, тёмно-синий') }}" value="{{ request.form.get('color', product.color or '') }}"></label>
 <datalist id="color-options">{% for c in colors %}<option value="{{ c.key }}">{{ label_text('color', c.key) }}</option>{% endfor %}</datalist>
