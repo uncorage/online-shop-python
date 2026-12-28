@@ -321,7 +321,13 @@ def slide_edit(item_id=None):
     slide = db.get_or_404(Slide, item_id) if item_id else Slide(position=0, active=True, text="", image="", link="")
     if request.method == "POST":
         try:
-            title = request.form.get("title", "").strip()[:160]
+            title = request.form.get("title", "").strip()
+            text = request.form.get("text", "").strip()
+            if len(title.split()) > 8 or len(text.split()) > 20:
+                flash("Заголовок должен содержать до 8 слов, текст — до 20")
+                return render_template("slide_edit.html", slide=slide)
+            if len(title) > 160 or len(text) > 500:
+                raise ValueError()
             position = int(request.form.get("position", "0"))
             link = request.form.get("link", "").strip()[:500]
             parsed = urlsplit(link)
@@ -331,7 +337,7 @@ def slide_edit(item_id=None):
             )):
                 raise ValueError()
             image = save_image(slide.image or "")
-            slide.title, slide.text = title, request.form.get("text", "").strip()[:500]
+            slide.title, slide.text = title, text
             slide.position, slide.link = position, link
             slide.active, slide.image = request.form.get("active") == "active", image
             db.session.add(slide)

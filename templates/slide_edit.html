@@ -2,8 +2,8 @@
 <section class="page"><h1>{{ 'Редактировать объявление' if slide.id else 'Новое объявление' }}</h1>
 <form class="checkout" method="post" enctype="multipart/form-data">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<label>Заголовок<input name="title" required maxlength="160" value="{{ request.form.get('title', slide.title or '') }}"></label>
-<label>Текст<textarea name="text" maxlength="500">{{ request.form.get('text', slide.text or '') }}</textarea></label>
+<label>Заголовок · до 8 слов<input name="title" required maxlength="160" value="{{ request.form.get('title', slide.title or '') }}"></label>
+<label>Текст · до 20 слов<textarea name="text" maxlength="500">{{ request.form.get('text', slide.text or '') }}</textarea></label>
 <label>Ссылка на кнопку (необязательно)<input name="link" placeholder="/#catalog или https://..." value="{{ request.form.get('link', slide.link or '') }}"></label>
 <label>Порядок<input type="number" name="position" value="{{ request.form.get('position', slide.position or 0) }}"></label>
 {% if slide.image %}<img class="preview" src="{{ slide.image }}" alt="Текущее изображение">{% endif %}
@@ -13,4 +13,6 @@
 <option value="" {% if not slide.active %}selected{% endif %}>Неактивен</option>
 </select></label>
 <div class="actions"><button>Сохранить</button><a class="button secondary" href="{{ url_for('admin_slides') }}">Назад</a></div>
-</form></section>{% endblock %}
+</form></section>
+<script src="{{ url_for('static', filename='slide-form.js') }}" defer></script>
+{% endblock %}
