@@ -62,8 +62,9 @@ class ShopTests(unittest.TestCase):
         product = db.session.scalar(db.select(Product).order_by(Product.id))
         self.client.post(f"/admin/products/{product.id}/edit", data={
             "name": product.name, "category": product.category, "price": str(product.price),
-            "art": product.art, "color": product.color, "active": ""
+            "art": product.art, "color": product.color
         })
+        self.client.post(f"/admin/products/{product.id}/activity", data={"active": "inactive"})
         db.session.refresh(product)
         self.assertFalse(product.active)
         self.assertNotIn(product.name, self.client.get("/").get_data(as_text=True))

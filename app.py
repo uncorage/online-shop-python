@@ -305,7 +305,6 @@ def product_edit(item_id=None):
             product.image, product.description = image, description
             product.name, product.category, product.price = name, category, price
             product.art, product.color = art, color
-            product.active = request.form.get("active") == "active"
             db.session.add(product)
             db.session.commit()
             return redirect(url_for("admin_products"))
@@ -346,6 +345,18 @@ def slide_edit(item_id=None):
         except ValueError:
             flash("Проверьте заголовок, ссылку, порядок и формат изображения")
     return render_template("slide_edit.html", slide=slide)
+
+@app.post("/admin/products/<int:item_id>/activity")
+@admin_required
+def product_activity(item_id):
+    product = db.get_or_404(Product, item_id)
+    activity = request.form.get("active")
+    if activity not in ("active", "inactive"):
+        flash("Выберите активность товара")
+    else:
+        product.active = activity == "active"
+        db.session.commit()
+    return redirect(url_for("admin_products"))
 
 @app.post("/admin/products/<int:item_id>/delete")
 @admin_required

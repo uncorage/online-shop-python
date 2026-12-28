@@ -2,7 +2,18 @@
 {% block section_content %}
 <div class="admin-title"><h2>Товары</h2><a class="button" href="{{ url_for('product_edit') }}">Добавить товар</a></div>
 {% for p in products %}<div class="row admin-row"><div><strong>{{ p.name }}</strong><small>{{ p.price|rub }} · {{ p.category }} · {{ 'Активен' if p.active else 'Неактивен' }}</small></div>
-<div class="actions"><a class="button secondary" href="{{ url_for('product_edit', item_id=p.id) }}">Изменить</a>
+<div class="actions"><button type="button" class="secondary" data-activity-dialog="activity-{{ p.id }}">Статус</button><a class="button secondary" href="{{ url_for('product_edit', item_id=p.id) }}">Изменить</a>
 <form method="post" action="{{ url_for('product_delete', item_id=p.id) }}" onsubmit="return confirm('Удалить товар?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Удалить</button></form></div></div>
+<dialog class="activity-dialog" id="activity-{{ p.id }}" aria-labelledby="activity-title-{{ p.id }}">
+<div class="dialog-heading"><h2 id="activity-title-{{ p.id }}">Статус товара</h2>
+<form method="dialog"><button class="secondary" aria-label="Закрыть">✕</button></form></div>
+<p>{{ p.name }}</p>
+<form class="checkout" method="post" action="{{ url_for('product_activity', item_id=p.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Активность<select name="active">
+<option value="active" {% if p.active %}selected{% endif %}>Активен</option>
+<option value="inactive" {% if not p.active %}selected{% endif %}>Неактивен</option></select></label>
+<button>Сохранить</button></form></dialog>
 {% else %}<p>Товаров пока нет.</p>{% endfor %}
+<script src="{{ url_for('static', filename='product-activity.js') }}" defer></script>
 {% endblock %}

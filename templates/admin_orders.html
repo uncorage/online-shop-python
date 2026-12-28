@@ -1,8 +1,8 @@
 {% extends "admin_section.html" %}
 {% block section_content %}
 <h2>Последние заказы</h2>
-{% for o in orders %}<div class="row admin-row order-row" data-order-dialog="order-{{ o.id }}">
-<div><button type="button" class="order-open" aria-haspopup="dialog" aria-controls="order-{{ o.id }}">№{{ o.id }} · {{ o.name }} · {{ o.phone }}</button><small>{{ o.created_at }}</small></div>
+{% for o in orders %}<div class="row admin-row order-row order-status-{{ o.status if o.status in statuses else 'pending' }}" data-order-dialog="order-{{ o.id }}">
+<div><button type="button" class="order-open" aria-haspopup="dialog" aria-controls="order-{{ o.id }}">№{{ o.id }} · {{ o.name }} · {{ o.phone }}</button><small>{{ o.created_at }} · {{ statuses.get(o.status, 'В ожидании') }}</small></div>
 <div class="actions"><strong>{{ o.total|rub }}</strong>
 <form class="order-status" method="post" action="{{ url_for('order_status', item_id=o.id) }}">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
