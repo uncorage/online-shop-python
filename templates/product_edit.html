@@ -13,7 +13,9 @@
 <label>Цена, ₽<input type="number" name="price" min="0" max="2000000000" required value="{{ request.form.get('price', product.price if product.price is not none else '') }}"></label>
 <label>Иллюстрация без фото<select name="art">{% for a in arts %}<option value="{{ a }}" {% if a == product.art %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
 <label>Цвет<input name="color" required maxlength="20" placeholder="Например, тёмно-синий" value="{{ request.form.get('color', color_labels.get(product.color, product.color or '')) }}"></label>
-
+<label>Активность<select name="active">
+<option value="active" {% if product.active %}selected{% endif %}>Активен</option>
+<option value="" {% if not product.active %}selected{% endif %}>Неактивен</option></select></label>
 
 <fieldset class="photo-choices"><legend>Обложка товара</legend>
 {% if product.image %}<label><input type="radio" name="cover_choice" value="current" checked><img src="{{ product.image }}" alt="Текущая обложка"> Текущая</label>{% endif %}
