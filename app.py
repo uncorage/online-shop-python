@@ -167,24 +167,24 @@ def admin_logout():
     session.pop("admin", None)
     return redirect(url_for("index"))
 
-@app.get("/admin")
+@app.get("/admin", strict_slashes=False)
 @admin_required
 def admin():
     return render_template("admin.html")
 
-@app.get("/admin/products")
+@app.get("/admin/products", strict_slashes=False)
 @admin_required
 def admin_products():
     products = db.session.scalars(db.select(Product).order_by(Product.id)).all()
     return render_template("admin_products.html", products=products, statuses=STATUSES)
 
-@app.get("/admin/slides")
+@app.get("/admin/slides", strict_slashes=False)
 @admin_required
 def admin_slides():
     slides = db.session.scalars(db.select(Slide).order_by(Slide.position, Slide.id)).all()
     return render_template("admin_slides.html", slides=slides)
 
-@app.get("/admin/orders")
+@app.get("/admin/orders", strict_slashes=False)
 @admin_required
 def admin_orders():
     orders = db.session.scalars(db.select(Order).order_by(Order.id.desc()).limit(100)).all()

@@ -55,7 +55,7 @@ class ShopTests(unittest.TestCase):
 
     def test_admin_sections_and_product_status(self):
         self.login()
-        for path in ("/admin", "/admin/products", "/admin/slides", "/admin/orders"):
+        for path in ("/admin", "/admin/products", "/admin/products/", "/admin/slides", "/admin/orders"):
             self.assertEqual(self.client.get(path).status_code, 200)
         product = db.session.scalar(db.select(Product).order_by(Product.id))
         self.client.post(f"/admin/products/{product.id}/edit", data={
