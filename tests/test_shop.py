@@ -60,14 +60,30 @@ class ShopTests(unittest.TestCase):
         product = db.session.scalar(db.select(Product).order_by(Product.id))
         self.client.post(f"/admin/products/{product.id}/edit", data={
             "name": product.name, "category": product.category, "price": str(product.price),
-            "art": product.art, "color": product.color, "active": "", "status": "shipped"
+            "art": product.art, "color": product.color, "active": ""
         })
         db.session.refresh(product)
         self.assertFalse(product.active)
-        self.assertEqual(product.status, "shipped")
         self.assertNotIn(product.name, self.client.get("/").get_data(as_text=True))
         self.client.post(f"/cart/add/{product.id}")
         self.assertIn("Корзина пока пуста", self.client.get("/cart").get_data(as_text=True))
+
+    def test_order_status(self):
+        self.client.post("/cart/add/1")
+        self.client.post("/checkout", data={"name": "Тест", "phone": "12345"})
+        order = db.session.scalar(db.select(Order))
+        self.assertEqual(order.status, "pending")
+        self.assertEqual(self.client.post(f"/admin/orders/{order.id}/status", data={"status": "shipped"}).status_code, 302)
+        db.session.refresh(order)
+        self.assertEqual(order.status, "pending")
+        self.login()
+        self.client.post(f"/admin/orders/{order.id}/status", data={"status": "shipped"})
+        db.session.refresh(order)
+        self.assertEqual(order.status, "shipped")
+        self.client.post(f"/admin/orders/{order.id}/status", data={"status": "invalid"})
+        db.session.refresh(order)
+        self.assertEqual(order.status, "shipped")
+        self.assertIn("Отправлен", self.client.get("/admin/orders").get_data(as_text=True))
 
     def test_invalid_admin_input(self):
         self.login()

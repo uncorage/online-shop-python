@@ -10,8 +10,7 @@
 <label>Активность<select name="active">
 <option value="active" {% if product.active %}selected{% endif %}>Активен</option>
 <option value="" {% if not product.active %}selected{% endif %}>Неактивен</option></select></label>
-<label>Статус<select name="status">{% for key, label in statuses.items() %}
-<option value="{{ key }}" {% if key == product.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+
 {% if product.image %}<img class="preview" src="{{ product.image }}" alt="Текущее фото">{% endif %}
 <label>Фото (до 5 МБ)<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
 <div class="actions"><button>Сохранить</button><a class="button secondary" href="{{ url_for('admin_products') }}">Назад</a></div>

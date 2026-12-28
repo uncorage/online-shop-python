@@ -1,6 +1,13 @@
 {% extends "admin_section.html" %}
 {% block section_content %}
 <h2>Последние заказы</h2>
-{% for o in orders %}<div class="row admin-row"><div><strong>№{{ o.id }} · {{ o.name }} · {{ o.phone }}</strong><small>{{ o.created_at }}</small></div><strong>{{ o.total|rub }}</strong></div>
+{% for o in orders %}<div class="row admin-row">
+<div><strong>№{{ o.id }} · {{ o.name }} · {{ o.phone }}</strong><small>{{ o.created_at }}</small></div>
+<div class="actions"><strong>{{ o.total|rub }}</strong>
+<form class="order-status" method="post" action="{{ url_for('order_status', item_id=o.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Статус <select name="status">{% for key, label in statuses.items() %}
+<option value="{{ key }}" {% if key == o.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<button>Сохранить</button></form></div></div>
 {% else %}<p>Заказов пока нет.</p>{% endfor %}
 {% endblock %}

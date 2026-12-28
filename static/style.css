@@ -11,3 +11,7 @@
 .admin-row{min-height:76px;align-items:center}
 .admin-tabs .current{background:#334334}
 @media(max-width:540px){.admin-menu{gap:7px}.admin-page .button,.admin-page button,.admin-menu .button{padding:9px 10px;font-size:14px}.admin-row{gap:12px}.admin-row .actions{width:100%}}
+
+.order-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.order-status label{display:flex;align-items:center;gap:8px}
+.order-status select{font:inherit;padding:9px;border:1px solid #ccc7bb;border-radius:8px;background:white;min-height:42px}
