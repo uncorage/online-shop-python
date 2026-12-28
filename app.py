@@ -12,7 +12,6 @@ from flask import Flask, flash, redirect, render_template, request, send_from_di
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import URL
-from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
 database_url = os.environ.get("DATABASE_URL") or URL.create(
@@ -31,7 +30,7 @@ app.config.update(
     SQLALCHEMY_TRACK_MODIFICATIONS=False,
     ADMIN_PASSWORD=os.environ.get("ADMIN_PASSWORD", ""),
     UPLOAD_FOLDER=os.environ.get("UPLOAD_FOLDER", str(Path(app.instance_path) / "uploads")),
-    MAX_CONTENT_LENGTH=5 * 1024 * 1024,
+    MAX_CONTENT_LENGTH=25 * 1024 * 1024,
 )
 db = SQLAlchemy(app)
 csrf = CSRFProtect(app)
@@ -44,10 +43,17 @@ class Product(db.Model):
     art = db.Column(db.String(20), nullable=False, default="mug")
     color = db.Column(db.String(20), nullable=False, default="peach")
     image = db.Column(db.String(300), default="")
+    description = db.Column(db.Text, nullable=False, default="", server_default="")
+    photos = db.relationship("ProductPhoto", backref="product", cascade="all, delete-orphan", order_by="ProductPhoto.id")
     active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
 
     def as_dict(self):
         return {key: getattr(self, key) for key in ("id", "name", "category", "price", "art", "color", "image")}
+
+class ProductPhoto(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    product_id = db.Column(db.Integer, db.ForeignKey("product.id"), nullable=False)
+    image = db.Column(db.String(300), nullable=False)
 
 class Slide(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -93,7 +99,8 @@ def index():
     products = [p for p in all_products if not category or p.category == category]
     slides = db.session.scalars(db.select(Slide).where(Slide.active.is_(True)).order_by(Slide.position, Slide.id)).all()
     return render_template("index.html", products=products, categories=list(dict.fromkeys(p.category for p in all_products)),
-                           selected=category, slides=slides, color_labels=COLOR_LABELS)
+                           selected=category, slides=slides, color_labels=COLOR_LABELS,
+                           galleries={p.id: product_gallery(p) for p in products})
 
 @app.post("/cart/add/<int:product_id>")
 def add(product_id):
@@ -222,19 +229,37 @@ def order_status(item_id):
         db.session.commit()
     return redirect(url_for("admin_orders"))
 
-def save_image(existing):
-    upload = request.files.get("image_file")
+def validate_image(upload):
     if not upload or not upload.filename:
-        return existing
-    filename = secure_filename(upload.filename)
-    ext = Path(filename).suffix.lower()
+        return
+    ext = Path(upload.filename).suffix.lower()
     if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
         raise ValueError("Выберите JPG, PNG, WebP или GIF")
+    upload.stream.seek(0, os.SEEK_END)
+    size = upload.stream.tell()
+    upload.stream.seek(0)
+    if size > 5 * 1024 * 1024:
+        raise ValueError("Фото должно быть не больше 5 МБ")
+
+def save_upload(upload):
+    validate_image(upload)
+    ext = Path(upload.filename).suffix.lower()
     folder = Path(app.config["UPLOAD_FOLDER"])
     folder.mkdir(parents=True, exist_ok=True)
     name = uuid.uuid4().hex + ext
     upload.save(folder / name)
     return url_for("uploaded_file", filename=name)
+
+def save_image(existing):
+    upload = request.files.get("image_file")
+    return save_upload(upload) if upload and upload.filename else existing
+
+def product_gallery(product):
+    images = [product.image] if product.image else []
+    for photo in product.photos:
+        if photo.image not in images:
+            images.append(photo.image)
+    return images
 
 @app.get("/uploads/<path:filename>")
 def uploaded_file(filename):
@@ -257,9 +282,29 @@ def product_edit(item_id=None):
             art = request.form.get("art")
             if not name or not category or len(category) > 100 or not color or len(color) > 20 or not 0 <= price <= 2_000_000_000 or art not in ARTS:
                 raise ValueError("Проверьте поля товара")
-            image = save_image(product.image or "")
+            description = request.form.get("description", "").strip()[:5000]
+            cover_upload = request.files.get("image_file")
+            gallery_uploads = [f for f in request.files.getlist("gallery_files") if f and f.filename]
+            for upload in [cover_upload, *gallery_uploads]:
+                validate_image(upload)
+            cover_choice = request.form.get("cover_choice", "current")
+            chosen = next((photo for photo in product.photos if str(photo.id) == cover_choice), None)
+            previous_cover = product.image or ""
+            image = chosen.image if chosen else previous_cover
+            if cover_upload and cover_upload.filename:
+                image = save_upload(cover_upload)
+            new_images = [save_upload(upload) for upload in gallery_uploads]
+            if not image and new_images:
+                image = new_images.pop(0)
+            if chosen and chosen.image == image:
+                product.photos.remove(chosen)
+            if previous_cover and previous_cover != image and not any(p.image == previous_cover for p in product.photos):
+                product.photos.append(ProductPhoto(image=previous_cover))
+            for photo_image in new_images:
+                product.photos.append(ProductPhoto(image=photo_image))
+            product.image, product.description = image, description
             product.name, product.category, product.price = name, category, price
-            product.art, product.color, product.image = art, color, image
+            product.art, product.color = art, color
             product.active = request.form.get("active") == "active"
             db.session.add(product)
             db.session.commit()
@@ -317,6 +362,8 @@ def init_db():
     columns = {column["name"] for column in db.inspect(db.engine).get_columns("product")}
     if "active" not in columns:
         db.session.execute(db.text("ALTER TABLE product ADD COLUMN active BOOLEAN NOT NULL DEFAULT true"))
+    if "description" not in columns:
+        db.session.execute(db.text("ALTER TABLE product ADD COLUMN description TEXT NOT NULL DEFAULT ''"))
     order_columns = {column["name"] for column in db.inspect(db.engine).get_columns("order")}
     if "status" not in order_columns:
         db.session.execute(db.text("""ALTER TABLE "order" ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'pending'"""))

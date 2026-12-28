@@ -9,6 +9,7 @@
 {% for c in categories %}<option value="{{ c }}" {% if c == selected_category %}selected{% endif %}>{{ c }}</option>{% endfor %}
 <option value="__new__" {% if selected_category == '__new__' %}selected{% endif %}>Добавить новую категорию</option></select></label>
 <label id="new-category-field">Название новой категории<input name="new_category" maxlength="100" value="{{ request.form.get('new_category', '') }}"></label>
+<label>Описание<textarea name="description" maxlength="5000" placeholder="Подробная информация о товаре">{{ request.form.get('description', product.description or '') }}</textarea></label>
 <label>Цена, ₽<input type="number" name="price" min="0" max="2000000000" required value="{{ request.form.get('price', product.price if product.price is not none else '') }}"></label>
 <label>Иллюстрация без фото<select name="art">{% for a in arts %}<option value="{{ a }}" {% if a == product.art %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
 <label>Цвет<input name="color" required maxlength="20" placeholder="Например, тёмно-синий" value="{{ request.form.get('color', color_labels.get(product.color, product.color or '')) }}"></label>
@@ -16,8 +17,13 @@
 <option value="active" {% if product.active %}selected{% endif %}>Активен</option>
 <option value="" {% if not product.active %}selected{% endif %}>Неактивен</option></select></label>
 
-{% if product.image %}<img class="preview" src="{{ product.image }}" alt="Текущее фото">{% endif %}
-<label>Фото (до 5 МБ)<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+<fieldset class="photo-choices"><legend>Обложка товара</legend>
+{% if product.image %}<label><input type="radio" name="cover_choice" value="current" checked><img src="{{ product.image }}" alt="Текущая обложка"> Текущая</label>{% endif %}
+{% for photo in product.photos %}<label><input type="radio" name="cover_choice" value="{{ photo.id }}"><img src="{{ photo.image }}" alt="Фото товара"> Сделать обложкой</label>{% endfor %}
+</fieldset>
+<label>Загрузить новую обложку<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+<label>Дополнительные фото<input type="file" name="gallery_files" multiple accept="image/jpeg,image/png,image/webp,image/gif"></label>
+<small>До 5 МБ на фото, до 25 МБ за одно сохранение. Новая обложка заменит выбранную.</small>
 <div class="actions"><button>Сохранить</button><a class="button secondary" href="{{ url_for('admin_products') }}">Назад</a></div>
 </form></section>
 <script src="{{ url_for('static', filename='product-form.js') }}" defer></script>

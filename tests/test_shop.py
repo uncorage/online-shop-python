@@ -1,10 +1,12 @@
 import io
+import json
 import os
 import unittest
+import tempfile
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 os.environ["ADMIN_PASSWORD"] = "test-password"
-from app import app, db, Product, Slide, Order, seed_db
+from app import app, db, Product, ProductPhoto, Slide, Order, seed_db, product_gallery
 
 class ShopTests(unittest.TestCase):
     def setUp(self):
@@ -111,6 +113,36 @@ class ShopTests(unittest.TestCase):
         self.assertEqual(product.color, "Тёмно-синий")
         self.assertIn("Тёмно-синий", self.client.get("/").get_data(as_text=True))
         self.assertIn("Декор", self.client.get("/admin/products/new").get_data(as_text=True))
+
+    def test_product_gallery_and_cover(self):
+        self.login()
+        with tempfile.TemporaryDirectory() as folder:
+            app.config["UPLOAD_FOLDER"] = folder
+            self.client.post("/admin/products/new", data={
+                "name": "Ваза", "category": "Для дома", "price": "100",
+                "art": "mug", "color": "Белый", "active": "active", "description": "Керамика",
+                "image_file": (io.BytesIO(b"cover"), "обложка.jpg"),
+                "gallery_files": [(io.BytesIO(b"one"), "one.png"), (io.BytesIO(b"two"), "two.webp")]
+            }, content_type="multipart/form-data")
+            product = db.session.scalar(db.select(Product).where(Product.name == "Ваза"))
+            self.assertEqual(product.description, "Керамика")
+            self.assertEqual(len(product_gallery(product)), 3)
+            old_cover = product.image
+            photo = product.photos[0]
+            new_cover = photo.image
+            self.client.post(f"/admin/products/{product.id}/edit", data={
+                "name": product.name, "category": product.category, "price": "100",
+                "art": "mug", "color": "Белый", "active": "active", "description": "Керамика",
+                "cover_choice": str(photo.id)
+            })
+            db.session.refresh(product)
+            self.assertEqual(product.image, new_cover)
+            self.assertIn(old_cover, product_gallery(product))
+            self.assertEqual(len(product_gallery(product)), 3)
+            page = self.client.get("/").get_data(as_text=True)
+            self.assertIn(json.dumps("Керамика")[1:-1], page)
+            self.assertIn('id="product-dialog"', page)
+            self.assertIn(new_cover, page)
 
     def test_invalid_admin_input(self):
         self.login()

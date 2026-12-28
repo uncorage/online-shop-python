@@ -17,7 +17,20 @@
 <div class="filters"><a class="{{ 'active' if not selected }}" href="{{ url_for('index') }}">Все</a>
 {% for c in categories %}<a class="{{ 'active' if selected == c }}" href="{{ url_for('index', category=c) }}">{{ c }}</a>{% endfor %}</div>
 <div class="grid">{% for p in products %}
-<article class="product"><div class="art {{ p.color if p.color in color_labels else 'cream' }}">{% if p.image %}<img class="product-image" src="{{ p.image }}" alt="{{ p.name }}">{% else %}<svg viewBox="0 0 240 180" aria-hidden="true"><use href="{{ url_for('static', filename='objects.svg') }}#{{ p.art }}"></use></svg>{% endif %}</div>
-<div class="details"><div class="category">{{ p.category }}</div><h3>{{ p.name }}</h3><small class="product-color">Цвет · {{ color_labels.get(p.color, p.color) }}</small><div class="buy"><strong>{{ p.price|rub }}</strong><form method="post" action="{{ url_for('add', product_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>В корзину +</button></form></div></div></article>
+<article class="product product-card" data-product='{{ {"name": p.name, "category": p.category, "color": color_labels.get(p.color, p.color), "price": p.price|rub, "description": p.description or "", "art": p.art, "images": galleries[p.id], "add_url": url_for("add", product_id=p.id)}|tojson }}'><div class="art {{ p.color if p.color in color_labels else 'cream' }}">{% if p.image %}<img class="product-image" src="{{ p.image }}" alt="{{ p.name }}">{% else %}<svg viewBox="0 0 240 180" aria-hidden="true"><use href="{{ url_for('static', filename='objects.svg') }}#{{ p.art }}"></use></svg>{% endif %}</div>
+<div class="details"><div class="category">{{ p.category }}</div><h3><button class="product-open" type="button" aria-haspopup="dialog">{{ p.name }}</button></h3><small class="product-color">Цвет · {{ color_labels.get(p.color, p.color) }}</small><div class="buy"><strong>{{ p.price|rub }}</strong><form method="post" action="{{ url_for('add', product_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>В корзину +</button></form></div></div></article>
 {% endfor %}</div></section>
+<dialog id="product-dialog" class="product-dialog" aria-labelledby="product-dialog-title" data-symbol-url="{{ url_for('static', filename='objects.svg') }}">
+<div class="dialog-heading"><span class="eyebrow">Товар</span><form method="dialog"><button class="secondary" aria-label="Закрыть">✕</button></form></div>
+<div class="product-dialog-body">
+<div class="gallery">
+<div class="gallery-stage"><img id="gallery-image" alt="" hidden><svg id="gallery-art" viewBox="0 0 240 180" aria-hidden="true"><use></use></svg></div>
+<div class="gallery-controls" hidden><button type="button" data-gallery-prev aria-label="Предыдущее фото">←</button><span data-gallery-count></span><button type="button" data-gallery-next aria-label="Следующее фото">→</button></div>
+<div class="gallery-thumbs"></div>
+</div>
+<div class="product-info"><div class="category" data-product-category></div><h2 id="product-dialog-title"></h2>
+<p data-product-color></p><p class="product-description" data-product-description></p><strong data-product-price></strong>
+<form method="post" id="product-dialog-add"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>В корзину +</button></form>
+</div></div></dialog>
+<script src="{{ url_for('static', filename='products.js') }}" defer></script>
 {% endblock %}
