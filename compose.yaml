@@ -1,0 +1,12 @@
+services:
+  shop:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+    volumes:
+      - shop-data:/data
+    restart: unless-stopped
+volumes:
+  shop-data:
