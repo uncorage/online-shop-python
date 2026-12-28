@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block content %}
+<section class="page"><h1>{{ 'Редактировать объявление' if slide.id else 'Новое объявление' }}</h1>
+<form class="checkout" method="post" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Заголовок<input name="title" required maxlength="160" value="{{ request.form.get('title', slide.title or '') }}"></label>
+<label>Текст<textarea name="text" maxlength="500">{{ request.form.get('text', slide.text or '') }}</textarea></label>
+<label>Ссылка на кнопку (необязательно)<input name="link" placeholder="/#catalog или https://..." value="{{ request.form.get('link', slide.link or '') }}"></label>
+<label>Порядок<input type="number" name="position" value="{{ request.form.get('position', slide.position or 0) }}"></label>
+{% if slide.image %}<img class="preview" src="{{ slide.image }}" alt="Текущее изображение">{% endif %}
+<label>Изображение (до 5 МБ)<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+<label class="check"><input type="checkbox" name="active" {% if slide.active %}checked{% endif %}> Показывать на главной</label>
+<div class="actions"><button>Сохранить</button><a class="button secondary" href="{{ url_for('admin') }}">Назад</a></div>
+</form></section>{% endblock %}

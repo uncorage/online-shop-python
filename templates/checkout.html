@@ -2,5 +2,5 @@
 {% block content %}<section class="page"><h1>Оформление заказа</h1>
 {% for i in items %}<div class="row"><span>{{ i.product.name }} × {{ i.quantity }}</span><strong>{{ (i.product.price * i.quantity)|rub }}</strong></div>{% endfor %}
 <div class="total">Итого <strong>{{ total|rub }}</strong></div>
-<form class="checkout" method="post"><label>Ваше имя<input name="name" required maxlength="120" autocomplete="name"></label>
+<form class="checkout" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Ваше имя<input name="name" required maxlength="120" autocomplete="name"></label>
 <label>Телефон<input name="phone" type="tel" required maxlength="40" autocomplete="tel"></label><button>Подтвердить заказ</button></form></section>{% endblock %}

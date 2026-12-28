@@ -1,11 +1,23 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="hero"><div class="eyebrow">МАГАЗИН ДЛЯ ПОВСЕДНЕВНОСТИ</div><h1>Вещи с характером</h1><p>Простые предметы для дома, работы и прогулок.</p></section>
-<section><div class="sectionhead"><h2>Каталог</h2><span>{{ products|length }} товаров</span></div>
+{% if slides %}
+<section class="slider" aria-label="Объявления" data-slider>
+{% for slide in slides %}
+<article class="slide" {% if not loop.first %}hidden{% endif %}>
+<div class="slide-copy"><div class="eyebrow">ОБЪЯВЛЕНИЕ</div><h1>{{ slide.title }}</h1>
+{% if slide.text %}<p>{{ slide.text }}</p>{% endif %}
+{% if slide.link %}<a class="button" href="{{ slide.link }}">Подробнее →</a>{% endif %}</div>
+{% if slide.image %}<img class="slide-image" src="{{ slide.image }}" alt="">{% endif %}
+</article>{% endfor %}
+{% if slides|length > 1 %}<div class="slide-controls"><button type="button" data-prev aria-label="Предыдущий слайд">←</button><span data-count></span><button type="button" data-next aria-label="Следующий слайд">→</button></div>{% endif %}
+</section>
+<script src="{{ url_for('static', filename='slider.js') }}" defer></script>
+{% else %}<section class="hero"><div class="eyebrow">МАГАЗИН ДЛЯ ПОВСЕДНЕВНОСТИ</div><h1>Вещи с характером</h1><p>Простые предметы для дома, работы и прогулок.</p></section>{% endif %}
+<section id="catalog"><div class="sectionhead"><h2>Каталог</h2><span>{{ products|length }} товаров</span></div>
 <div class="filters"><a class="{{ 'active' if not selected }}" href="{{ url_for('index') }}">Все</a>
 {% for c in categories %}<a class="{{ 'active' if selected == c }}" href="{{ url_for('index', category=c) }}">{{ c }}</a>{% endfor %}</div>
 <div class="grid">{% for p in products %}
-<article class="product"><div class="art {{ p.color }}"><svg viewBox="0 0 240 180" aria-hidden="true"><use href="{{ url_for('static', filename='objects.svg') }}#{{ p.art }}"></use></svg></div>
-<div class="details"><div class="category">{{ p.category }}</div><h3>{{ p.name }}</h3><div class="buy"><strong>{{ p.price|rub }}</strong><form method="post" action="{{ url_for('add', product_id=p.id) }}"><button>В корзину +</button></form></div></div></article>
+<article class="product"><div class="art {{ p.color }}">{% if p.image %}<img class="product-image" src="{{ p.image }}" alt="{{ p.name }}">{% else %}<svg viewBox="0 0 240 180" aria-hidden="true"><use href="{{ url_for('static', filename='objects.svg') }}#{{ p.art }}"></use></svg>{% endif %}</div>
+<div class="details"><div class="category">{{ p.category }}</div><h3>{{ p.name }}</h3><div class="buy"><strong>{{ p.price|rub }}</strong><form method="post" action="{{ url_for('add', product_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>В корзину +</button></form></div></div></article>
 {% endfor %}</div></section>
 {% endblock %}

@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block content %}
+<section class="page"><h1>Вход в админку</h1>
+<form class="checkout" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Пароль<input type="password" name="password" required autocomplete="current-password"></label>
+<button>Войти</button></form></section>{% endblock %}

@@ -1,43 +1,79 @@
+import json
 import os
+import secrets
 import sqlite3
+import uuid
+from functools import wraps
 from pathlib import Path
-from flask import Flask, render_template, request, redirect, url_for, session, flash, g
+from urllib.parse import urlsplit
+
+import click
+from flask import Flask, flash, redirect, render_template, request, send_from_directory, session, url_for
+from flask_sqlalchemy import SQLAlchemy
+from flask_wtf.csrf import CSRFProtect
+from sqlalchemy import URL
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
+database_url = os.environ.get("DATABASE_URL") or URL.create(
+    "postgresql+psycopg",
+    username=os.environ.get("PGUSER", "shop"),
+    password=os.environ.get("PGPASSWORD", "shop"),
+    host=os.environ.get("PGHOST", "localhost"),
+    port=int(os.environ.get("PGPORT", "5432")),
+    database=os.environ.get("PGDATABASE", "shop"),
+)
+if isinstance(database_url, str) and database_url.startswith("postgresql://"):
+    database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY", "local-development-only"),
-    DATABASE=os.environ.get("DATABASE", str(Path(app.instance_path) / "shop.sqlite3")),
+    SQLALCHEMY_DATABASE_URI=database_url,
+    SQLALCHEMY_TRACK_MODIFICATIONS=False,
+    ADMIN_PASSWORD=os.environ.get("ADMIN_PASSWORD", ""),
+    UPLOAD_FOLDER=os.environ.get("UPLOAD_FOLDER", str(Path(app.instance_path) / "uploads")),
+    MAX_CONTENT_LENGTH=5 * 1024 * 1024,
 )
-PRODUCTS = [
-    {"id": 1, "name": "Керамическая кружка", "category": "Для дома", "price": 890, "art": "mug", "color": "peach"},
-    {"id": 2, "name": "Настольная лампа", "category": "Освещение", "price": 3490, "art": "lamp", "color": "cream"},
-    {"id": 3, "name": "Блокнот в точку", "category": "Канцелярия", "price": 690, "art": "book", "color": "sage"},
-    {"id": 4, "name": "Текстильная сумка", "category": "Аксессуары", "price": 1290, "art": "bag", "color": "lavender"},
-]
-BY_ID = {p["id"]: p for p in PRODUCTS}
+db = SQLAlchemy(app)
+csrf = CSRFProtect(app)
 
-def db():
-    if "db" not in g:
-        path = Path(app.config["DATABASE"])
-        path.parent.mkdir(parents=True, exist_ok=True)
-        g.db = sqlite3.connect(path)
-        g.db.row_factory = sqlite3.Row
-        g.db.execute("""CREATE TABLE IF NOT EXISTS orders (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
-            phone TEXT NOT NULL, items TEXT NOT NULL, total INTEGER NOT NULL,
-            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
-    return g.db
+class Product(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(160), nullable=False)
+    category = db.Column(db.String(100), nullable=False)
+    price = db.Column(db.Integer, nullable=False)
+    art = db.Column(db.String(20), nullable=False, default="mug")
+    color = db.Column(db.String(20), nullable=False, default="peach")
+    image = db.Column(db.String(300), default="")
 
-@app.teardown_appcontext
-def close_db(error):
-    connection = g.pop("db", None)
-    if connection is not None:
-        connection.close()
+    def as_dict(self):
+        return {key: getattr(self, key) for key in ("id", "name", "category", "price", "art", "color", "image")}
+
+class Slide(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(160), nullable=False)
+    text = db.Column(db.String(500), default="")
+    image = db.Column(db.String(300), default="")
+    link = db.Column(db.String(500), default="")
+    position = db.Column(db.Integer, nullable=False, default=0)
+    active = db.Column(db.Boolean, nullable=False, default=True)
+
+class Order(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    phone = db.Column(db.String(40), nullable=False)
+    items = db.Column(db.Text, nullable=False)
+    total = db.Column(db.Integer, nullable=False)
+    created_at = db.Column(db.DateTime, server_default=db.func.now(), nullable=False)
+    legacy_id = db.Column(db.Integer, unique=True)
+
+ARTS = ("mug", "lamp", "book", "bag")
+COLORS = ("peach", "cream", "sage", "lavender")
 
 def cart_items():
-    cart = session.get("cart", {})
-    return [{"product": p, "quantity": int(cart[str(p["id"])])}
-            for p in PRODUCTS if str(p["id"]) in cart]
+    quantities = session.get("cart", {})
+    products = db.session.scalars(db.select(Product).order_by(Product.id)).all() if quantities else []
+    return [{"product": p.as_dict(), "quantity": int(quantities[str(p.id)])}
+            for p in products if str(p.id) in quantities]
 
 @app.template_filter("rub")
 def rub(value):
@@ -50,12 +86,15 @@ def cart_count():
 @app.get("/")
 def index():
     category = request.args.get("category", "")
-    products = [p for p in PRODUCTS if not category or p["category"] == category]
-    return render_template("index.html", products=products, categories=[p["category"] for p in PRODUCTS], selected=category)
+    all_products = db.session.scalars(db.select(Product).order_by(Product.id)).all()
+    products = [p for p in all_products if not category or p.category == category]
+    slides = db.session.scalars(db.select(Slide).where(Slide.active.is_(True)).order_by(Slide.position, Slide.id)).all()
+    return render_template("index.html", products=products, categories=list(dict.fromkeys(p.category for p in all_products)),
+                           selected=category, slides=slides)
 
 @app.post("/cart/add/<int:product_id>")
 def add(product_id):
-    if product_id not in BY_ID:
+    if not db.session.get(Product, product_id):
         return redirect(url_for("index"))
     cart = dict(session.get("cart", {}))
     key = str(product_id)
@@ -68,13 +107,14 @@ def add(product_id):
 def cart():
     if request.method == "POST":
         updated = {}
-        for p in PRODUCTS:
+        for item in cart_items():
+            key = str(item["product"]["id"])
             try:
-                qty = int(request.form.get(str(p["id"]), 0))
+                qty = int(request.form.get(key, 0))
             except ValueError:
                 qty = 0
             if qty > 0:
-                updated[str(p["id"])] = min(qty, 99)
+                updated[key] = min(qty, 99)
         session["cart"] = updated
         return redirect(url_for("cart"))
     items = cart_items()
@@ -82,7 +122,6 @@ def cart():
 
 @app.route("/checkout", methods=["GET", "POST"])
 def checkout():
-    import json
     items = cart_items()
     if not items:
         return redirect(url_for("cart"))
@@ -93,11 +132,159 @@ def checkout():
         if not name or not phone:
             flash("Укажите имя и телефон")
         else:
-            connection = db()
-            cursor = connection.execute("INSERT INTO orders (name, phone, items, total) VALUES (?, ?, ?, ?)",
-                                        (name, phone, json.dumps(items, ensure_ascii=False), total))
-            connection.commit()
-            order_id = cursor.lastrowid
+            order = Order(name=name, phone=phone, items=json.dumps(items, ensure_ascii=False), total=total)
+            db.session.add(order)
+            db.session.commit()
             session.pop("cart", None)
-            return render_template("success.html", order_id=order_id)
+            return render_template("success.html", order_id=order.id)
     return render_template("checkout.html", items=items, total=total)
+
+def admin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("admin"):
+            return redirect(url_for("admin_login"))
+        return view(*args, **kwargs)
+    return wrapped
+
+@app.route("/admin/login", methods=["GET", "POST"])
+def admin_login():
+    if request.method == "POST":
+        expected = app.config["ADMIN_PASSWORD"]
+        supplied = request.form.get("password", "")
+        if expected and secrets.compare_digest(supplied.encode(), expected.encode()):
+            session["admin"] = True
+            return redirect(url_for("admin"))
+        flash("Неверный пароль или админка не настроена")
+    return render_template("admin_login.html")
+
+@app.post("/admin/logout")
+def admin_logout():
+    session.pop("admin", None)
+    return redirect(url_for("index"))
+
+@app.get("/admin")
+@admin_required
+def admin():
+    return render_template("admin.html", products=db.session.scalars(db.select(Product).order_by(Product.id)).all(),
+                           slides=db.session.scalars(db.select(Slide).order_by(Slide.position, Slide.id)).all(),
+                           orders=db.session.scalars(db.select(Order).order_by(Order.id.desc()).limit(100)).all())
+
+def save_image(existing):
+    upload = request.files.get("image_file")
+    if not upload or not upload.filename:
+        return existing
+    filename = secure_filename(upload.filename)
+    ext = Path(filename).suffix.lower()
+    if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
+        raise ValueError("Выберите JPG, PNG, WebP или GIF")
+    folder = Path(app.config["UPLOAD_FOLDER"])
+    folder.mkdir(parents=True, exist_ok=True)
+    name = uuid.uuid4().hex + ext
+    upload.save(folder / name)
+    return url_for("uploaded_file", filename=name)
+
+@app.get("/uploads/<path:filename>")
+def uploaded_file(filename):
+    return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+
+@app.route("/admin/products/new", methods=["GET", "POST"])
+@app.route("/admin/products/<int:item_id>/edit", methods=["GET", "POST"])
+@admin_required
+def product_edit(item_id=None):
+    product = db.get_or_404(Product, item_id) if item_id else Product(art="mug", color="peach", image="")
+    if request.method == "POST":
+        try:
+            name = request.form.get("name", "").strip()[:160]
+            category = request.form.get("category", "").strip()[:100]
+            price = int(request.form.get("price", ""))
+            art, color = request.form.get("art"), request.form.get("color")
+            if not name or not category or not 0 <= price <= 2_000_000_000 or art not in ARTS or color not in COLORS:
+                raise ValueError("Проверьте поля товара")
+            image = save_image(product.image or "")
+            product.name, product.category, product.price = name, category, price
+            product.art, product.color, product.image = art, color, image
+            db.session.add(product)
+            db.session.commit()
+            return redirect(url_for("admin"))
+        except ValueError as error:
+            flash(str(error) if str(error) == "Выберите JPG, PNG, WebP или GIF" else "Проверьте поля товара")
+    return render_template("product_edit.html", product=product, arts=ARTS, colors=COLORS)
+
+@app.route("/admin/slides/new", methods=["GET", "POST"])
+@app.route("/admin/slides/<int:item_id>/edit", methods=["GET", "POST"])
+@admin_required
+def slide_edit(item_id=None):
+    slide = db.get_or_404(Slide, item_id) if item_id else Slide(position=0, active=True, text="", image="", link="")
+    if request.method == "POST":
+        try:
+            title = request.form.get("title", "").strip()[:160]
+            position = int(request.form.get("position", "0"))
+            link = request.form.get("link", "").strip()[:500]
+            parsed = urlsplit(link)
+            if not title or abs(position) > 1000000 or (link and not (
+                (link.startswith("/") and not link.startswith("//") and "\\" not in link)
+                or (parsed.scheme in ("http", "https") and parsed.netloc)
+            )):
+                raise ValueError()
+            image = save_image(slide.image or "")
+            slide.title, slide.text = title, request.form.get("text", "").strip()[:500]
+            slide.position, slide.link = position, link
+            slide.active, slide.image = "active" in request.form, image
+            db.session.add(slide)
+            db.session.commit()
+            return redirect(url_for("admin"))
+        except ValueError:
+            flash("Проверьте заголовок, ссылку, порядок и формат изображения")
+    return render_template("slide_edit.html", slide=slide)
+
+@app.post("/admin/products/<int:item_id>/delete")
+@admin_required
+def product_delete(item_id):
+    db.session.delete(db.get_or_404(Product, item_id))
+    db.session.commit()
+    return redirect(url_for("admin"))
+
+@app.post("/admin/slides/<int:item_id>/delete")
+@admin_required
+def slide_delete(item_id):
+    db.session.delete(db.get_or_404(Slide, item_id))
+    db.session.commit()
+    return redirect(url_for("admin"))
+
+@app.cli.command("init-db")
+def init_db():
+    """Create database tables."""
+    db.create_all()
+    click.echo("Таблицы созданы")
+
+@app.cli.command("seed-db")
+def seed_db():
+    """Add example products and a slide to an empty catalog."""
+    db.create_all()
+    if not db.session.scalar(db.select(Product.id).limit(1)):
+        for name, category, price, art, color in [
+            ("Керамическая кружка", "Для дома", 890, "mug", "peach"),
+            ("Настольная лампа", "Освещение", 3490, "lamp", "cream"),
+            ("Блокнот в точку", "Канцелярия", 690, "book", "sage"),
+            ("Текстильная сумка", "Аксессуары", 1290, "bag", "lavender"),
+        ]:
+            db.session.add(Product(name=name, category=category, price=price, art=art, color=color))
+    if not db.session.scalar(db.select(Slide.id).limit(1)):
+        db.session.add(Slide(title="Вещи с характером", text="Простые предметы для дома, работы и прогулок.", link="/#catalog"))
+    db.session.commit()
+    click.echo("Примеры добавлены")
+
+@app.cli.command("import-sqlite")
+@click.argument("filename", type=click.Path(exists=True, dir_okay=False))
+def import_sqlite(filename):
+    """Import orders from the previous SQLite version."""
+    db.create_all()
+    with sqlite3.connect(f"file:{Path(filename).resolve()}?mode=ro", uri=True) as source:
+        for row in source.execute("SELECT id, name, phone, items, total, created_at FROM orders"):
+            if not db.session.scalar(db.select(Order.id).where(Order.legacy_id == row[0])):
+                from datetime import datetime
+                db.session.add(Order(legacy_id=row[0], name=row[1], phone=row[2], items=row[3], total=row[4],
+                                     created_at=datetime.fromisoformat(row[5])))
+    db.session.commit()
+    click.echo("Заказы импортированы")

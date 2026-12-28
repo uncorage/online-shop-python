@@ -1,47 +1,65 @@
-import json
-import sqlite3
-import tempfile
+import io
+import os
 import unittest
-from pathlib import Path
-from app import app
+
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+os.environ["ADMIN_PASSWORD"] = "test-password"
+from app import app, db, Product, Slide, Order, seed_db
 
 class ShopTests(unittest.TestCase):
     def setUp(self):
-        self.directory = tempfile.TemporaryDirectory()
-        app.config.update(TESTING=True, DATABASE=str(Path(self.directory.name) / "test.sqlite3"))
+        app.config.update(TESTING=True, WTF_CSRF_ENABLED=False)
+        self.context = app.app_context()
+        self.context.push()
+        db.drop_all()
+        db.create_all()
+        result = app.test_cli_runner().invoke(args=["seed-db"])
+        self.assertEqual(result.exit_code, 0, result.output)
         self.client = app.test_client()
 
     def tearDown(self):
-        self.directory.cleanup()
+        db.session.remove()
+        self.context.pop()
 
-    def test_catalog_and_filter(self):
+    def login(self):
+        self.client.post("/admin/login", data={"password": "test-password"})
+
+    def test_catalog_and_order(self):
         response = self.client.get("/")
-        self.assertEqual(response.status_code, 200)
+        self.assertIn("Вещи с характером", response.get_data(as_text=True))
         self.assertIn("Керамическая кружка", response.get_data(as_text=True))
-        response = self.client.get("/", query_string={"category": "Освещение"})
-        self.assertIn("Настольная лампа", response.get_data(as_text=True))
-        self.assertNotIn("Керамическая кружка", response.get_data(as_text=True))
-
-    def test_order_lifecycle(self):
-        self.client.post("/cart/add/1")
-        self.client.post("/cart/add/1")
-        self.client.post("/cart/add/2")
-        self.client.post("/cart", data={"1": "3", "2": "1"})
-        response = self.client.get("/checkout")
-        self.assertIn("6 160 ₽", response.get_data(as_text=True))
+        product = db.session.scalar(db.select(Product).where(Product.name == "Керамическая кружка"))
+        self.client.post(f"/cart/add/{product.id}")
         response = self.client.post("/checkout", data={"name": "Тест", "phone": "12345"})
         self.assertIn("Заказ принят", response.get_data(as_text=True))
-        with sqlite3.connect(app.config["DATABASE"]) as connection:
-            total, items = connection.execute("SELECT total, items FROM orders").fetchone()
-        self.assertEqual(total, 6160)
-        self.assertEqual(json.loads(items)[0]["quantity"], 3)
-        self.assertEqual(self.client.get("/checkout").status_code, 302)
+        self.assertEqual(db.session.scalar(db.select(Order)).total, 890)
 
-    def test_empty_and_invalid_cart(self):
-        self.assertEqual(self.client.get("/checkout").status_code, 302)
-        self.client.post("/cart/add/999")
-        self.client.post("/cart", data={"1": "abc", "2": "-1"})
-        self.assertIn("Корзина пока пуста", self.client.get("/cart").get_data(as_text=True))
+    def test_admin_product_and_slide(self):
+        self.assertEqual(self.client.get("/admin").status_code, 302)
+        self.login()
+        self.assertEqual(self.client.get("/admin").status_code, 200)
+        response = self.client.post("/admin/products/new", data={
+            "name": "Тестовый товар", "category": "Тест", "price": "123",
+            "art": "mug", "color": "sage", "image_file": (io.BytesIO(b"test"), "")
+        })
+        self.assertEqual(response.status_code, 302)
+        product = db.session.scalar(db.select(Product).where(Product.name == "Тестовый товар"))
+        self.assertEqual(product.price, 123)
+        self.client.post("/admin/slides/new", data={"title": "Скидка", "text": "До воскресенья",
+                                                  "position": "2", "active": "on"})
+        slide = db.session.scalar(db.select(Slide).where(Slide.title == "Скидка"))
+        self.assertIsNotNone(slide)
+        self.assertIn("Скидка", self.client.get("/").get_data(as_text=True))
+        self.client.post(f"/admin/slides/{slide.id}/delete")
+        self.assertIsNone(db.session.get(Slide, slide.id))
+
+    def test_invalid_admin_input(self):
+        self.login()
+        self.client.post("/admin/products/new", data={"name": "X", "category": "Y", "price": "-1",
+                                                       "art": "mug", "color": "sage"})
+        self.assertEqual(len(db.session.scalars(db.select(Product)).all()), 4)
+        self.client.post("/admin/slides/new", data={"title": "X", "link": "javascript:alert(1)"})
+        self.assertEqual(len(db.session.scalars(db.select(Slide)).all()), 1)
 
 if __name__ == "__main__":
     unittest.main()

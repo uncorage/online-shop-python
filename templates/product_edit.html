@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block content %}
+<section class="page"><h1>{{ 'Редактировать товар' if product.id else 'Новый товар' }}</h1>
+<form class="checkout" method="post" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Название<input name="name" required maxlength="160" value="{{ request.form.get('name', product.name or '') }}"></label>
+<label>Категория<input name="category" required maxlength="100" value="{{ request.form.get('category', product.category or '') }}"></label>
+<label>Цена, ₽<input type="number" name="price" min="0" max="2000000000" required value="{{ request.form.get('price', product.price if product.price is not none else '') }}"></label>
+<label>Иллюстрация без фото<select name="art">{% for a in arts %}<option value="{{ a }}" {% if a == product.art %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
+<label>Цвет<select name="color">{% for c in colors %}<option value="{{ c }}" {% if c == product.color %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+{% if product.image %}<img class="preview" src="{{ product.image }}" alt="Текущее фото">{% endif %}
+<label>Фото (до 5 МБ)<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+<div class="actions"><button>Сохранить</button><a class="button secondary" href="{{ url_for('admin') }}">Назад</a></div>
+</form></section>{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block content %}
+<section class="page admin-page"><div class="sectionhead"><h1>Админка</h1>
+<form method="post" action="{{ url_for('admin_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">Выйти</button></form></div>
+<h2>Товары</h2><p><a class="button" href="{{ url_for('product_edit') }}">Добавить товар</a></p>
+{% for p in products %}<div class="row"><div><strong>{{ p.name }}</strong><small>{{ p.price|rub }}</small></div><div class="actions">
+<a class="button secondary" href="{{ url_for('product_edit', item_id=p.id) }}">Изменить</a>
+<form method="post" action="{{ url_for('product_delete', item_id=p.id) }}" onsubmit="return confirm('Удалить товар?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Удалить</button></form></div></div>{% else %}<p>Товаров пока нет.</p>{% endfor %}
+<h2 class="admin-heading">Слайды</h2><p><a class="button" href="{{ url_for('slide_edit') }}">Добавить объявление</a></p>
+{% for s in slides %}<div class="row"><div><strong>{{ s.title }}</strong><small>Порядок {{ s.position }} · {{ 'Показан' if s.active else 'Скрыт' }}</small></div><div class="actions">
+<a class="button secondary" href="{{ url_for('slide_edit', item_id=s.id) }}">Изменить</a>
+<form method="post" action="{{ url_for('slide_delete', item_id=s.id) }}" onsubmit="return confirm('Удалить объявление?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Удалить</button></form></div></div>{% else %}<p>Объявлений пока нет.</p>{% endfor %}
+<h2 class="admin-heading">Последние заказы</h2>
+{% for o in orders %}<div class="row"><div><strong>№{{ o.id }} · {{ o.name }}</strong><small>{{ o.phone }} · {{ o.created_at }}</small></div><strong>{{ o.total|rub }}</strong></div>{% else %}<p>Заказов пока нет.</p>{% endfor %}
+</section>{% endblock %}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Корзина — Точка{% endblock %}
 {% block content %}<section class="page"><h1>Корзина</h1>
-{% if items %}<form method="post">
+{% if items %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 {% for i in items %}<div class="row"><div><strong>{{ i.product.name }}</strong><small>{{ i.product.price|rub }} за шт.</small></div>
 <label>Кол-во <input type="number" name="{{ i.product.id }}" min="0" max="99" value="{{ i.quantity }}"></label></div>{% endfor %}
 <button class="secondary">Обновить корзину</button></form>

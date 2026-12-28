@@ -1,12 +1,54 @@
 services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-shop}
+      POSTGRES_USER: ${PGUSER:-shop}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
   shop:
     build: .
     ports:
       - "8000:8000"
     environment:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${PGDATABASE:-shop}
+      PGUSER: ${PGUSER:-shop}
+      PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
+      UPLOAD_FOLDER: /data/uploads
     volumes:
       - shop-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  backup:
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "/scripts/backup.sh"]
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGDATABASE: ${PGDATABASE:-shop}
+      PGUSER: ${PGUSER:-shop}
+      PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
+    volumes:
+      - backup-data:/backups
+      - ./scripts/backup.sh:/scripts/backup.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
 volumes:
+  postgres-data:
   shop-data:
+  backup-data:
