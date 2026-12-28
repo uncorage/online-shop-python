@@ -247,6 +247,18 @@ def cart():
     items = cart_items()
     return render_template("cart.html", items=items, total=sum(i["product"]["price"] * i["quantity"] for i in items))
 
+@app.post("/cart/remove/<int:product_id>")
+def cart_remove(product_id):
+    quantities = dict(session.get("cart", {}))
+    quantities.pop(str(product_id), None)
+    session["cart"] = quantities
+    return redirect(url_for("cart"))
+
+@app.post("/cart/clear")
+def cart_clear():
+    session.pop("cart", None)
+    return redirect(url_for("cart"))
+
 @app.route("/checkout", methods=["GET", "POST"])
 def checkout():
     items = cart_items()

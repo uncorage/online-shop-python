@@ -2,7 +2,11 @@
 {% block content %}<section class="page"><h1>{{ t('cart') }}</h1>
 {% if items %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 {% for i in items %}<div class="row"><div><strong>{{ localized(i.product, 'name') }}</strong><small>{{ i.product.price|tmt }} {{ t('per_item') }}</small></div>
-<label>{{ t('quantity') }} <input type="number" name="{{ i.product.id }}" min="0" max="99" value="{{ i.quantity }}"></label></div>{% endfor %}
-<button class="secondary">{{ t('update_cart') }}</button></form>
+<div class="cart-item-actions">
+<label>{{ t('quantity') }} <input type="number" name="{{ i.product.id }}" min="0" max="99" value="{{ i.quantity }}"></label>
+<button type="submit" class="remove-item" formaction="{{ url_for('cart_remove', product_id=i.product.id) }}" formnovalidate aria-label="{{ t('remove_item') }}" title="{{ t('remove_item') }}">✕</button>
+</div></div>{% endfor %}
+<div class="actions cart-actions"><button class="secondary">{{ t('update_cart') }}</button>
+<button type="submit" class="danger" formaction="{{ url_for('cart_clear') }}" formnovalidate>{{ t('clear_cart') }}</button></div></form>
 <div class="total">{{ t('total') }} <strong>{{ total|tmt }}</strong></div><a class="button" href="{{ url_for('checkout') }}">{{ t('checkout') }} →</a>
 {% else %}<p>{{ t('cart_empty') }}</p><a class="button" href="{{ url_for('index') }}">{{ t('to_catalog') }}</a>{% endif %}</section>{% endblock %}

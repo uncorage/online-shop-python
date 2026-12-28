@@ -93,3 +93,9 @@
 .cart-feedback:empty{display:none}
 .cart-feedback{color:#334334;font-size:14px}
 button:disabled{opacity:.65;cursor:wait}
+
+.cart-item-actions{display:flex;align-items:center;gap:10px}
+.remove-item{background:#f3e1dc;color:#913e31;padding:8px 12px}
+.remove-item:hover{background:#e8ccc4}
+.cart-actions{margin-top:16px}
+.cart-actions .secondary{margin-top:0}
